@@ -2322,6 +2322,14 @@ cdef class pAdicZZpXCRElement(pAdicZZpXElement):
             Traceback (most recent call last):
             ...
             ValueError: this element not well approximated by an integer
+
+        Test cancellation before displaying the result or reading its
+        valuation, since either operation can normalize the element::
+
+            sage: ZZ((A(1)/2).add_bigoh(0) - A(1)/2)
+            0
+            sage: ZZ((A(1)/2).add_bigoh(-1) - A(1)/2)
+            0
         """
         cdef Integer ans
         cdef ZZ_c tmp_z
