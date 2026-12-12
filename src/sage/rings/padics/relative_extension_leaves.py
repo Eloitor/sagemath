@@ -18,6 +18,8 @@ This file contains the parent classes for such extensions.
 #                  http://www.gnu.org/licenses/
 #*****************************************************************************
 
+from struct import calcsize
+
 from sage.categories.homset import Hom
 from sage.categories.morphism import Morphism
 from sage.rings.padics.eisenstein_extension_generic import EisensteinExtensionGeneric
@@ -96,10 +98,30 @@ class pAdicRelativeBaseringInjection(Morphism):
             O(w^-3)
             sage: f(K.zero())
             0
+
+        A finite order must stay within the valuation range of a
+        capped-relative element::
+
+            sage: from struct import calcsize
+            sage: n = 2^(8 * calcsize('l') - 3)
+            sage: f(K(0, n)).precision_absolute()
+            Traceback (most recent call last):
+            ...
+            OverflowError: precision overflow
+            sage: f(K(0, -n)).precision_absolute()
+            Traceback (most recent call last):
+            ...
+            OverflowError: precision overflow
         """
         if x.is_zero():
             S = self.codomain()
-            return S(0, S.relative_ramification_index() * x.precision_absolute())
+            prec = S.relative_ramification_index() * x.precision_absolute()
+            if S.is_capped_relative() and not x._is_exact_zero():
+                # The two endpoints encode infinite valuations (padic_generic_element.pyx).
+                maxordp = (1 << (8 * calcsize('l') - 2)) - 1
+                if abs(prec) >= maxordp:
+                    raise OverflowError("precision overflow")
+            return S(0, prec)
         return self.codomain()([x])
 
     def _call_with_args(self, x, args=(), kwds={}):
