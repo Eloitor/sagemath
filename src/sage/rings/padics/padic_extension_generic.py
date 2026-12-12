@@ -64,7 +64,7 @@ class pAdicExtensionGeneric(pAdicGeneric):
 
             sage: K.<a> = Qq(4, prec=12)
             sage: B = K.base_ring()
-            sage: L.<t> = K.extension(polygen(K)^2 - 2)
+            sage: L.<t> = K.extension(polygen(K)^2 - 2, prec=9)
             sage: x = B(0, 3)
             sage: L(x), L(K(x)), L(x, absprec=8)
             (O(t^6), O(t^6), O(t^6))
