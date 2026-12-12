@@ -1763,6 +1763,19 @@ cdef class QuaternionAlgebraElement_number_field(QuaternionAlgebraElement_abstra
             2*a
             sage: list(x)
             [a, -2/3, a^2 - 1/2, 2*a]
+
+        TESTS:
+
+        Each coefficient must be in lowest terms, even when another
+        coefficient needs a larger denominator::
+
+            sage: y = Q([1, 1/2, 0, 0])
+            sage: y[0] == K.one()
+            True
+            sage: [c.denominator() for c in y.coefficient_tuple()]
+            [1, 2, 1, 1]
+            sage: list(x) == [a, K(-2/3), a^2 - 1/2, 2*a]
+            True
         """
         # general number -- this code assumes that the number field is not quadratic!!
 
@@ -1781,6 +1794,7 @@ cdef class QuaternionAlgebraElement_number_field(QuaternionAlgebraElement_abstra
             raise IndexError("quaternion element index out of range")
 
         mpz_to_ZZ(&item._denominator, self.d)
+        item._reduce_c_()
 
         return item
 
