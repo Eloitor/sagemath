@@ -3275,6 +3275,33 @@ class pAdicExtension_class(UniqueFactory):
         sage: W.precision_cap()
         12
     """
+    def get_object(self, version, key, extra_args):
+        r"""
+        Use an exact defining polynomial in the extension cache.
+
+        With ``check=False`` the modulus may still have inexact coefficients.
+        Lift them as in the checked constructor before looking up the key.
+        Unpickling also goes through this method, bypassing input checks.
+
+        TESTS::
+
+            sage: x = polygen(Qp(2, 5))
+            sage: C = Qq((2, 2), 5, modulus=x^2 + x + 1, names='v', check=False)
+            sage: C.defining_polynomial(exact=True).base_ring() is QQ
+            True
+            sage: y = polygen(QQ)
+            sage: C is Qq(4, 5, modulus=y^2 + y + 1, names='v')
+            True
+            sage: A = Qq(4, 5, modulus=y^2 + y + 257, names='v')
+            sage: B = Qq(4, 5, modulus=y^2 + y + 513, names='v')
+            sage: C == A, C == B, A == B
+            (False, False, False)
+        """
+        if version[0] >= 8 and not key[2].base_ring().is_exact():
+            modulus = key[2].change_ring(key[1].exact_field())
+            key = key[:2] + (modulus,) + key[3:]
+        return super().get_object(version, key, extra_args)
+
     def create_key_and_extra_args(self, base, modulus, prec=None, print_mode=None,
                                   names=None, var_name=None, res_name=None,
                                   unram_name=None, ram_name=None, print_pos=None,
