@@ -3305,12 +3305,30 @@ class pAdicExtension_class(UniqueFactory):
             sage: V = Qq((2, 2), 5, modulus=f + 256, names='u', check=False)
             sage: U == V
             False
+
+        The approximation of the chosen lift must also agree with the
+        checked constructor, even if an input coefficient has fewer digits::
+
+            sage: K = Qp(2, 8)
+            sage: x = polygen(K)
+            sage: g = x^2 + x + K(-1, absprec=3)
+            sage: L = Qq((2, 2), 8, modulus=g, names='w', check=False)
+            sage: L.defining_polynomial(exact=True) == y^2 + y - 1
+            True
+            sage: L.defining_polynomial()[0].precision_absolute()
+            8
         """
         if version[0] >= 8:
             base, modulus = key[1:3]
             exact = base.exact_field()
             if modulus.base_ring() is not exact:
-                key = key[:2] + (modulus.change_ring(exact),) + key[3:]
+                modulus = modulus.change_ring(exact)
+                key = key[:2] + (modulus,) + key[3:]
+                # Match the coefficient precision in create_key_and_extra_args.
+                prec = key[4]
+                if key[0] in ('e', 're'):
+                    prec = (Integer(prec) / modulus.degree()).ceil() + 1
+                extra_args = dict(extra_args, approx_modulus=truncate_to_prec(modulus, base, prec))
         return super().get_object(version, key, extra_args)
 
     def create_key_and_extra_args(self, base, modulus, prec=None, print_mode=None,
