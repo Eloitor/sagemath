@@ -126,6 +126,17 @@ cdef class pAdicTemplateElement(pAdicGenericElement):
             ...
             TypeError: element in a proper extension
 
+        A constant can have nonzero valuation when converted back
+        to the base field::
+
+            sage: B = A.base_ring()
+            sage: B(A(5))
+            5 + O(5^21)
+            sage: B(A(1/5))
+            5^-1 + O(5^19)
+            sage: B(A(5, 6), relprec=2)
+            5 + O(5^3)
+
         Check that bug :issue:`33527` is fixed::
 
             sage: K = Qq(25, names='a')
@@ -161,7 +172,9 @@ cdef class pAdicTemplateElement(pAdicGenericElement):
                     if x.is_zero():
                         absprec = min(absprec, x.precision_absolute()*self.prime_pow.e)
                         x = []
-                    else:
+                    elif self.prime_pow.deg != 1:
+                        # Only extension targets need a list of coefficients.
+                        # In the base, keep the scalar for valuation shifts.
                         x = [x]
         elif isinstance(x, sage.rings.finite_rings.integer_mod.IntegerMod_abstract):
             if not Integer(self.prime_pow.prime).divides(x.parent().order()):
