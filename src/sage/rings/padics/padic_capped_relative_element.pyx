@@ -579,7 +579,7 @@ def base_p_list(Integer n, bint pos, PowComputer_class prime_pow):
 
     INPUT:
 
-    - ``n`` -- a positive :class:`Integer`
+    - ``n`` -- a nonnegative :class:`Integer`
 
     - ``pos`` -- boolean; if ``True``, then returns the standard base `p`
       expansion, otherwise the digits lie in the range `-p/2` to `p/2`
@@ -597,9 +597,21 @@ def base_p_list(Integer n, bint pos, PowComputer_class prime_pow):
         [2, 2, -2, -2, -1, 2, 2, 2]
         sage: 2 + 2*5 - 2*5^2 - 2*5^3 - 5^4 + 2*5^5 + 2*5^6 + 2*5^7
         192837
+
+    The NTL printer also expands zero coefficients of nonzero elements::
+
+        sage: base_p_list(0, True, Zp(3).prime_pow)
+        []
+        sage: base_p_list(0, False, Zp(3).prime_pow)
+        []
+        sage: K.<a> = Qq(9, prec=6, implementation='NTL')
+        sage: a
+        a + O(3^6)
     """
     if mpz_sgn(n.value) < 0:
         raise ValueError("n must be nonnegative")
+    if mpz_sgn(n.value) == 0:
+        return []
     cdef expansion_mode mode = simple_mode if pos else smallest_mode
     # We need a p-adic element to feed to ExpansionIter before resetting its curvalue
     from sage.rings.padics.factory import Zp
