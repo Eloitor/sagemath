@@ -1621,24 +1621,41 @@ cdef class pAdicZZpXCAElement(pAdicZZpXElement):
             True
             sage: a.is_zero(21)
             False
+
+        A nonzero polynomial modulo the coefficient modulus can
+        represent zero at the available ramified precision::
+
+            sage: z = w.add_bigoh(1)
+            sage: z == 0, z.is_zero(), z.is_zero(1)
+            (True, True, True)
+            sage: z.is_zero(2)
+            Traceback (most recent call last):
+            ...
+            PrecisionError: not enough precision to determine if element is zero
+            sage: z.is_zero(2^80)
+            Traceback (most recent call last):
+            ...
+            PrecisionError: not enough precision to determine if element is zero
+            sage: w.add_bigoh(2).is_zero(2^80)
+            False
         """
         cdef bint ans
         cdef long aprec
         if absprec is None:
-            ans = ZZ_pX_IsZero(self.value)
+            ans = self._is_inexact_zero()
         else:
             if not isinstance(absprec, Integer):
                 absprec = Integer(absprec)
             if mpz_fits_slong_p((<Integer>absprec).value) == 0:
                 if mpz_sgn((<Integer>absprec).value) < 0:
                     ans = True
-                elif ZZ_pX_IsZero(self.value):
+                elif self._is_inexact_zero():
                     raise PrecisionError("not enough precision to determine if element is zero")
                 else:
                     ans = False
             else:
                 aprec = mpz_get_si((<Integer>absprec).value)
-                if ZZ_pX_IsZero(self.value) and aprec > self.absprec:
+                if aprec > self.absprec and self._is_inexact_zero():
                     raise PrecisionError("not enough precision to determine if element is zero")
                 else:
                     ans = (self.valuation_c() >= aprec)
