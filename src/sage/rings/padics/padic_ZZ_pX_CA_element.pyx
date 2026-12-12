@@ -1921,6 +1921,22 @@ cdef class pAdicZZpXCAElement(pAdicZZpXElement):
             sage: list(A(0,4).expansion())
             []
 
+        For a zero ball, only digits below its absolute precision are known::
+
+            sage: z = w.add_bigoh(1)
+            sage: z.expansion(), z.expansion(0)
+            ([], 0)
+            sage: z.expansion(1)
+            Traceback (most recent call last):
+            ...
+            PrecisionError
+            sage: W(0, 1).expansion(1)
+            Traceback (most recent call last):
+            ...
+            PrecisionError
+            sage: W(0, 2).expansion(1), w.add_bigoh(2).expansion(1)
+            (0, 1)
+
         Check that :issue:`25879` has been resolved::
 
             sage: K = ZpCA(3,5)
@@ -1939,7 +1955,7 @@ cdef class pAdicZZpXCAElement(pAdicZZpXElement):
         if isinstance(n, slice):
             return self.slice(n.start, n.stop, n.step)
         elif n is not None:
-            if self.is_zero() or n < ordp:
+            if n < ordp:
                 return zero
             elif n >= self.absprec:
                 raise PrecisionError
