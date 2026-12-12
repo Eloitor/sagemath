@@ -239,6 +239,8 @@ class RelativeRamifiedExtensionRingFixedMod(EisensteinExtensionGeneric, pAdicFix
         sage: w^4 + 2*a*w^2 - 16*w - 6*a == 0
         True
     """
+    _has_custom_base_injection = True
+
     def __init__(self, exact_modulus, approx_modulus, prec, print_mode, shift_seed, names, implementation):
         """
         Initialization.
@@ -278,6 +280,8 @@ class RelativeRamifiedExtensionRingCappedAbsolute(EisensteinExtensionGeneric, pA
         sage: w^4 + 2*a*w^2 - 16*w - 6*a == 0
         True
     """
+    _has_custom_base_injection = True
+
     def __init__(self, exact_modulus, approx_modulus, prec, print_mode, shift_seed, names, implementation):
         """
         Initialization.
@@ -317,6 +321,8 @@ class RelativeRamifiedExtensionRingCappedRelative(EisensteinExtensionGeneric, pA
         sage: w^4 + 2*a*w^2 - 16*w - 6*a == 0
         True
     """
+    _has_custom_base_injection = True
+
     def __init__(self, exact_modulus, approx_modulus, prec, print_mode, shift_seed, names, implementation):
         """
         Initialization.
@@ -356,6 +362,8 @@ class RelativeRamifiedExtensionFieldCappedRelative(EisensteinExtensionGeneric, p
         sage: w^4 + 2*a*w^2 - 16*w - 6*a == 0
         True
     """
+    _has_custom_base_injection = True
+
     def __init__(self, exact_modulus, approx_modulus, prec, print_mode, shift_seed, names, implementation):
         """
         Initialization.
@@ -397,6 +405,8 @@ class RelativeRamifiedExtensionRingFloatingPoint(EisensteinExtensionGeneric, pAd
         sage: w^4 + 2*a*w^2 - 16*w - 6*a == 0
         True
     """
+    _has_custom_base_injection = True
+
     def __init__(self, exact_modulus, approx_modulus, prec, print_mode, shift_seed, names, implementation):
         """
         Initialization.
@@ -436,6 +446,8 @@ class RelativeRamifiedExtensionFieldFloatingPoint(EisensteinExtensionGeneric, pA
         sage: w^4 + 2*a*w^2 - 16*w - 6*a == 0
         True
     """
+    _has_custom_base_injection = True
+
     def __init__(self, exact_modulus, approx_modulus, prec, print_mode, shift_seed, names, implementation):
         """
         Initialization.

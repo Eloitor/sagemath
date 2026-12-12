@@ -43,6 +43,8 @@ from sage.structure.richcmp import rich_to_bool
 
 
 class pAdicExtensionGeneric(pAdicGeneric):
+    _has_custom_base_injection = False
+
     def __init__(self, poly, prec, print_mode, names, element_class):
         """
         Initialization.
@@ -72,6 +74,14 @@ class pAdicExtensionGeneric(pAdicGeneric):
             O(t^6)
             sage: L(B(8, 5)) == L(8)
             True
+
+        A change of modulus can keep the implementation name while
+        switching to an unramified parent with a generic injection::
+
+            sage: X = polygen(ZZ)
+            sage: A = L.change(base=B, modulus=X^2 + X + 1)
+            sage: A.gen() + B.integer_ring()(2) == A.gen() + A(2)
+            True
         """
         #type checking done in factory
         self._given_poly = poly
@@ -84,10 +94,9 @@ class pAdicExtensionGeneric(pAdicGeneric):
         print_mode['var_name'] = names[0]
         names = names[0]
         pAdicGeneric.__init__(self, R, R.prime(), prec, print_mode, names, element_class)
-        # The relative polynomial implementation registers its own
-        # injection from R. A second, generic map can take precedence
-        # when constructing a composite coercion through R.
-        self._populate_coercion_lists_(coerce_list=[] if self._implementation == 'Polynomial' else [R])
+        # Do not register two injections from R. The generic one can
+        # take precedence in a composite coercion through R.
+        self._populate_coercion_lists_(coerce_list=[] if self._has_custom_base_injection else [R])
 
     def _coerce_map_from_(self, R):
         """
