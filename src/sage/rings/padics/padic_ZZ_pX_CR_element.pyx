@@ -287,6 +287,23 @@ cdef class pAdicZZpXCRElement(pAdicZZpXElement):
             sage: L.<a> = K.extension(a^2 + 1)
             sage: L(L.residue_field().zero())
             O(3)
+
+        A coefficient modulus can cover more uniformizer digits than
+        the input supplies. Keep the actual bound when passing to the
+        fraction field and respect explicit precision requests::
+
+            sage: R = ZpCA(2, 8)
+            sage: W.<w> = R.extension(polygen(R)^2 - 2)
+            sage: K = W.fraction_field()
+            sage: K(w.add_bigoh(3))
+            w + O(w^3)
+            sage: K(W(0, 3), 2)
+            O(w^2)
+            sage: A = K.integer_ring()
+            sage: K(A.gen(), 2), K(A.zero(), 2), K(A(0, 3), 2)
+            (w + O(w^2), O(w^2), O(w^2))
+            sage: A(K.gen(), 2)
+            w + O(w^2)
         """
         pAdicZZpXElement.__init__(self, parent)
         self.relprec = 0
@@ -412,8 +429,13 @@ cdef class pAdicZZpXCRElement(pAdicZZpXElement):
             else:
                 self._set_from_ZZX_both((<ntl_ZZX>x).x, aprec, rprec)
         elif isinstance(x, pAdicExtElement):
-            if x.parent() is parent:
+            if (x.parent() is parent or
+                    (isinstance(x, pAdicZZpXCRElement) and
+                     (x.parent().fraction_field() is parent or
+                      x.parent() is parent.fraction_field()))):
                 _x = <pAdicZZpXCRElement>x
+                if x.parent() is not parent:
+                    _x._normalize()
                 if _x.relprec == 0:
                     if absprec is infinity or aprec > _x.ordp:
                         self._set_inexact_zero(_x.ordp) # this works for exact zeros too.
@@ -440,44 +462,17 @@ cdef class pAdicZZpXCRElement(pAdicZZpXElement):
                     else:
                         self._set_inexact_zero(aprec)
             elif x.parent().fraction_field() is parent:
-                if isinstance(x, pAdicZZpXCRElement):
-                    _x = <pAdicZZpXCRElement>x
-                    if _x.relprec < 0:
-                        _x._normalize()
-                    if _x._is_exact_zero():
-                        self._set_exact_zero()
-                    elif _x._is_inexact_zero():
-                        self._set_inexact_zero(_x.ordp)
-                    else:
-                        if _x.relprec < rprec:
-                            rprec = _x.relprec
-                        self._set(&_x.unit, _x.ordp, rprec)
+                # The capped-absolute input may end partway through a base digit.
+                xordp = x.valuation()
+                xprec = x.precision_absolute()
+                if absprec is infinity or xprec < aprec:
+                    aprec = xprec
+                if aprec <= xordp or rprec == 0:
+                    self._set_inexact_zero(min(aprec, xordp))
                 else:
-                    # x is a pAdicZZpXCAElement
-                    xordp = x.valuation()
-                    xprec = x.precision_absolute()
-                    if xordp == xprec:
-                        self._set_inexact_zero(mpz_get_si((<Integer>xordp).value))
-                    else:
-                        poly = x._ntl_rep_abs()[0]
-                        if absprec is infinity:
-                            self._set_from_ZZ_pX_rel(&(<ntl_ZZ_pX>poly).x,
-                                                     (<ntl_ZZ_pX>poly).c, rprec)
-                        else:
-                            self._set_from_ZZ_pX_both(&(<ntl_ZZ_pX>poly).x,
-                                                      (<ntl_ZZ_pX>poly).c, aprec, rprec)
-            elif x.parent() is parent.fraction_field():
-                _x = <pAdicZZpXCRElement>x
-                if _x.relprec < 0:
-                    _x._normalize()
-                if _x._is_exact_zero():
-                    self._set_exact_zero()
-                elif _x._is_inexact_zero():
-                    self._set_inexact_zero(_x.ordp)
-                else:
-                    if _x.relprec < rprec:
-                        rprec = _x.relprec
-                    self._set(&_x.unit, _x.ordp, rprec)
+                    poly = x._ntl_rep_abs()[0]
+                    self._set_from_ZZ_pX_both(&(<ntl_ZZ_pX>poly).x,
+                                              (<ntl_ZZ_pX>poly).c, aprec, rprec)
             else:
                 raise NotImplementedError("conversion from different p-adic extensions not yet supported")
         else:

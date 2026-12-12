@@ -230,7 +230,20 @@ class UnramifiedExtensionFieldCappedRelative(UnramifiedExtensionGeneric, pAdicCa
             Ring morphism:
               From: 3-adic Unramified Extension Ring in a defined by x^3 + 2*x + 1
               To:   3-adic Unramified Extension Field in a defined by x^3 + 2*x + 1
+
+        NTL extensions use the generic inclusion into the fraction field::
+
+            sage: for model in ('capped-rel', 'capped-abs'):                            # needs sage.libs.ntl
+            ....:     A = Zq(4, 8, type=model, names='u', implementation='NTL')
+            ....:     K = A.fraction_field()
+            ....:     a = A.gen().add_bigoh(3)
+            ....:     assert K.coerce(a).precision_absolute() == 3
+            ....:     assert K(a, 2).precision_absolute() == 2
+            ....:     assert K.coerce(a) == K.gen()
+            ....:     assert K.one() * a == K.gen()
         """
+        if self._implementation == 'NTL':
+            return super()._coerce_map_from_(R)
         if isinstance(R, UnramifiedExtensionRingCappedRelative) and R.fraction_field() is self:
             from sage.rings.padics.qadic_flint_CR import pAdicCoercion_CR_frac_field
             return pAdicCoercion_CR_frac_field(R, self)
