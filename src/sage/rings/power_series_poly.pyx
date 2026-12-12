@@ -458,6 +458,23 @@ cdef class PowerSeries_poly(PowerSeries):
             Traceback (most recent call last):
             ...
             IndexError: polynomial slicing with a start is not defined
+
+        A trailing coefficient can carry precision even when it is
+        indistinguishable from zero::
+
+            sage: K = Qp(3, 10)
+            sage: R.<t> = PowerSeriesRing(K)
+            sage: f = R([1, K(0).add_bigoh(4)], prec=3)
+            sage: f[1]
+            O(3^4)
+            sage: f[2]
+            0
+            sage: f[3]
+            Traceback (most recent call last):
+            ...
+            IndexError: coefficient not known
+            sage: R([K(0).add_bigoh(2)])[0]
+            O(3^2)
         """
         if isinstance(n, slice):
             return PowerSeries_poly(self._parent, self.polynomial()[n],
@@ -465,10 +482,11 @@ cdef class PowerSeries_poly(PowerSeries):
         elif n < 0:
             return self.base_ring().zero()
         elif n > self.__f.degree():
-            if self._prec > n:
-                return self.base_ring().zero()
-            else:
+            if n >= self._prec:
                 raise IndexError("coefficient not known")
+            # Some p-adic polynomials store inexact zeros past their degree.
+            if not hasattr(self.__f, 'prec_degree') or n > self.__f.prec_degree():
+                return self.base_ring().zero()
         return self.__f[n]
 
     def __iter__(self):
