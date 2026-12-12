@@ -133,6 +133,7 @@ include "sage/libs/ntl/decl.pxi"
 from sage.structure.richcmp cimport rich_to_bool
 from sage.rings.integer cimport Integer
 from sage.rings.padics.padic_generic_element cimport pAdicGenericElement
+from sage.rings.padics.padic_ZZ_pX_element cimport _constant_mod
 from sage.rings.padics.padic_ext_element cimport pAdicExtElement
 from sage.libs.gmp.mpz cimport *
 from sage.libs.gmp.mpq cimport *
@@ -961,7 +962,7 @@ cdef class pAdicZZpXFMElement(pAdicZZpXElement):
     def _integer_(self, Z=None):
         r"""
         Return an integer congruent to this element modulo
-        `\pi^a`, where `a` is ``self.absolute_precision()``, if possible.
+        `\pi^a`, where `a` is ``self.precision_absolute()``, if possible.
 
         EXAMPLES::
 
@@ -980,9 +981,19 @@ cdef class pAdicZZpXFMElement(pAdicZZpXElement):
             ValueError: This element not well approximated by an integer.
             sage: ZZ(W(5))
             5
+
+        The fixed modulus need not be a power of the ground prime::
+
+            sage: A.<t> = ZpFM(2, 8).extension(x^2 - 2, prec=3)
+            sage: ZZ(1 + 2*t), QQ(2*t)
+            (1, 0)
+            sage: ZZ(1 + t)
+            Traceback (most recent call last):
+            ...
+            ValueError: This element not well approximated by an integer.
         """
         cdef ZZ_c tmp_z
-        if ZZ_pX_deg(self.value) > 0:
+        if not _constant_mod(self.value, self.prime_pow.ram_prec_cap, self.prime_pow):
             raise ValueError("This element not well approximated by an integer.")
         cdef Integer ans = Integer.__new__(Integer)
         tmp_z = ZZ_p_rep(ZZ_pX_ConstTerm(self.value))

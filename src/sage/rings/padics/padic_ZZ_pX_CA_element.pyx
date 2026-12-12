@@ -180,6 +180,7 @@ from sage.libs.ntl.ntl_ZZ cimport ntl_ZZ
 from sage.libs.ntl.ntl_ZZ_p cimport ntl_ZZ_p
 from sage.libs.ntl.ntl_ZZ_pContext cimport ntl_ZZ_pContext_class
 from sage.rings.padics.padic_generic_element cimport pAdicGenericElement
+from sage.rings.padics.padic_ZZ_pX_element cimport _constant_mod
 from cypari2.gen cimport Gen as pari_gen
 from sage.interfaces.abc import GpElement
 from sage.rings.finite_rings.integer_mod import IntegerMod_abstract
@@ -1544,7 +1545,7 @@ cdef class pAdicZZpXCAElement(pAdicZZpXElement):
     def _integer_(self, Z=None):
         r"""
         Return an integer congruent to this element modulo
-        `\pi`^``self.absolute_precision()``, if possible.
+        `\pi^a`, where `a` is ``self.precision_absolute()``, if possible.
 
         EXAMPLES::
 
@@ -1563,10 +1564,22 @@ cdef class pAdicZZpXCAElement(pAdicZZpXElement):
             ValueError: this element not well approximated by an integer
             sage: ZZ(W(5))
             5
+
+        A nonconstant coefficient may be invisible at the requested
+        precision, even if the whole element is a unit::
+
+            sage: A.<t> = ZpCA(2, 8).extension(x^2 - 2)
+            sage: z = (1 + t).add_bigoh(1)
+            sage: ZZ(z), QQ(z), ZZ(t.add_bigoh(1))
+            (1, 1, 0)
+            sage: ZZ((1 + t).add_bigoh(2))
+            Traceback (most recent call last):
+            ...
+            ValueError: this element not well approximated by an integer
         """
         cdef Integer ans
         cdef ZZ_c tmp_z
-        if ZZ_pX_deg(self.value) > 0:
+        if not _constant_mod(self.value, self.absprec, self.prime_pow):
             raise ValueError("this element not well approximated by an integer")
         ans = PY_NEW(Integer)
         tmp_z = ZZ_p_rep(ZZ_pX_ConstTerm(self.value))

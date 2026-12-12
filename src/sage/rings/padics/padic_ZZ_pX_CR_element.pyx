@@ -202,6 +202,7 @@ from sage.libs.ntl.ntl_ZZ cimport ntl_ZZ
 from sage.libs.ntl.ntl_ZZ_p cimport ntl_ZZ_p
 from sage.libs.ntl.ntl_ZZ_pContext cimport ntl_ZZ_pContext_class
 from sage.rings.padics.padic_generic_element cimport pAdicGenericElement
+from sage.rings.padics.padic_ZZ_pX_element cimport _constant_mod
 from cypari2.gen cimport Gen as pari_gen
 from sage.interfaces.abc import GpElement
 from sage.rings.finite_rings.integer_mod import IntegerMod_abstract
@@ -2290,7 +2291,7 @@ cdef class pAdicZZpXCRElement(pAdicZZpXElement):
     def _integer_(self, Z=None):
         r"""
         Return an integer congruent to this element modulo
-        `\pi^{\mathrm{self.absolute_precision()}`, if possible.
+        `\pi^a`, where `a` is ``self.precision_absolute()``, if possible.
 
         EXAMPLES::
 
@@ -2309,18 +2310,29 @@ cdef class pAdicZZpXCRElement(pAdicZZpXElement):
             ValueError: this element not well approximated by an integer
             sage: ZZ(W(5))  # todo: this should be different...
             381469726562505
+
+        Test the nonconstant terms at the absolute precision::
+
+            sage: A.<t> = Qp(2, 8).extension(x^2 - 2)
+            sage: ZZ((1 + t).add_bigoh(1)), ZZ((2 + 2*t).add_bigoh(3))
+            (1, 2)
+            sage: QQ(((1 + t).add_bigoh(1))/2)
+            1/2
+            sage: ZZ((2 + 2*t).add_bigoh(4))
+            Traceback (most recent call last):
+            ...
+            ValueError: this element not well approximated by an integer
         """
         cdef Integer ans
         cdef ZZ_c tmp_z
+        self._normalize()
         if self._is_exact_zero() or self.relprec == 0:
             ans = PY_NEW(Integer)
             return ans
         if self.ordp < 0:
-            self._normalize()
-            if self.ordp < 0:
-                raise ValueError("this element has negative valuation")
+            raise ValueError("this element has negative valuation")
         cdef ntl_ZZ_pX f = <ntl_ZZ_pX>self._ntl_rep_abs()[0]
-        if f.degree() > 0:
+        if not _constant_mod(f.x, self.ordp + self.relprec, self.prime_pow):
             raise ValueError("this element not well approximated by an integer")
         ans = PY_NEW(Integer)
         tmp_z = ZZ_p_rep(ZZ_pX_ConstTerm(f.x))
