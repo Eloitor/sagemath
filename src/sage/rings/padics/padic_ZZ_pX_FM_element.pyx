@@ -449,6 +449,15 @@ cdef class pAdicZZpXFMElement(pAdicZZpXElement):
             sage: z = 1 + w + w^27
             sage: y == z
             True
+
+        A coefficient can disappear modulo the ramified precision even
+        when it survives in the stored polynomial::
+
+            sage: A.<t> = ZpFM(2, 8).extension(polygen(ZZ)^2 - 2, prec=3)
+            sage: 2*t == 0, 1 + 2*t == 1, 1 + 2*t != 1
+            (True, True, False)
+            sage: 1 + t == 1
+            False
         """
         cdef pAdicZZpXFMElement _left = <pAdicZZpXFMElement>left
         cdef pAdicZZpXFMElement _right = <pAdicZZpXFMElement>right
@@ -464,6 +473,9 @@ cdef class pAdicZZpXFMElement(pAdicZZpXElement):
             return rich_to_bool(op, 0)  # since both are zero
         if _left.value == _right.value:
             return rich_to_bool(op, 0)
+        if _left.prime_pow.ram_prec_cap % _left.prime_pow.e:
+            if (<pAdicZZpXFMElement>(_left - _right))._is_inexact_zero():
+                return rich_to_bool(op, 0)
         # for now just return 1
         return rich_to_bool(op, 1)
 
@@ -897,21 +909,24 @@ cdef class pAdicZZpXFMElement(pAdicZZpXElement):
             True
             sage: a.is_zero(21)
             False
+
+        As for the base ring, a request beyond the fixed modulus
+        tests equality to zero in the quotient::
+
+            sage: A.<t> = ZpFM(2, 8).extension(polygen(ZZ)^2 - 2, prec=3)
+            sage: z = 2*t
+            sage: z.is_zero(), z.is_zero(4), z.is_zero(2^80)
+            (True, True, True)
+            sage: (1 + z).is_equal_to(A(1)), t.is_zero(2^80)
+            (True, False)
         """
-        cdef bint ans
         if absprec is None:
-            ans = ZZ_pX_IsZero(self.value)
-        else:
-            if not isinstance(absprec, Integer):
-                absprec = Integer(absprec)
-            if mpz_fits_slong_p((<Integer>absprec).value) == 0:
-                if mpz_sgn((<Integer>absprec).value) < 0:
-                    return True
-                else:
-                    ans = ZZ_pX_IsZero(self.value)
-            else:
-                ans = (self.valuation_c() >= mpz_get_si((<Integer>absprec).value))
-        return ans
+            return self._is_inexact_zero()
+        if not isinstance(absprec, Integer):
+            absprec = Integer(absprec)
+        if mpz_cmp_si((<Integer>absprec).value, self.prime_pow.ram_prec_cap) >= 0:
+            return self._is_inexact_zero()
+        return mpz_cmp_si((<Integer>absprec).value, self.valuation_c()) <= 0
 
     def add_bigoh(self, absprec):
         r"""
