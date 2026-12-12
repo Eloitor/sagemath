@@ -3279,9 +3279,10 @@ class pAdicExtension_class(UniqueFactory):
         r"""
         Use an exact defining polynomial in the extension cache.
 
-        With ``check=False`` the modulus may still have inexact coefficients.
-        Lift them as in the checked constructor before looking up the key.
-        Unpickling also goes through this method, bypassing input checks.
+        With ``check=False`` the modulus may still have coefficients in a
+        p-adic ring or a finite field. Lift them as in the checked constructor
+        before looking up the key. Unpickling also goes through this method,
+        bypassing input checks.
 
         TESTS::
 
@@ -3296,10 +3297,20 @@ class pAdicExtension_class(UniqueFactory):
             sage: B = Qq(4, 5, modulus=y^2 + y + 513, names='v')
             sage: C == A, C == B, A == B
             (False, False, False)
+
+        A comparison after reduction modulo two would also lose information::
+
+            sage: f = polygen(ZZ)^2 + polygen(ZZ) + 1
+            sage: U = Qq((2, 2), 5, modulus=f.change_ring(GF(2)), names='u', check=False)
+            sage: V = Qq((2, 2), 5, modulus=f + 256, names='u', check=False)
+            sage: U == V
+            False
         """
-        if version[0] >= 8 and not key[2].base_ring().is_exact():
-            modulus = key[2].change_ring(key[1].exact_field())
-            key = key[:2] + (modulus,) + key[3:]
+        if version[0] >= 8:
+            base, modulus = key[1:3]
+            exact = base.exact_field()
+            if modulus.base_ring() is not exact:
+                key = key[:2] + (modulus.change_ring(exact),) + key[3:]
         return super().get_object(version, key, extra_args)
 
     def create_key_and_extra_args(self, base, modulus, prec=None, print_mode=None,
