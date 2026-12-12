@@ -181,7 +181,31 @@ class pAdicRelativeBaseringSection(Morphism):
             Traceback (most recent call last):
             ...
             ValueError: Element not contained in base ring
+
+        A zero ball of order ``m`` intersects the base in a ball
+        of order ``ceil(m/e)``, where ``e`` is the ramification index::
+
+            sage: f(W(0, 5))
+            O(2^2)
+            sage: f(W(0, -5))
+            O(2^-1)
+            sage: f(W(0, 8), 3)
+            O(2^2)
+            sage: f(W.zero())
+            0
+            sage: K.integer_ring()(W(0, -8))
+            Traceback (most recent call last):
+            ...
+            ValueError: negative valuation
         """
+        if x.is_zero():
+            R = self.codomain()
+            if x._is_exact_zero():
+                return R.zero()
+            e = self.domain().relative_ramification_index()
+            prec = (x.precision_absolute() / e).ceil()
+            # For an integral codomain, use the usual base field conversion.
+            return R(self.domain().base_ring()(0, prec))
         f = x.polynomial()
         if f.degree() > 0:
             raise ValueError("Element not contained in base ring")
