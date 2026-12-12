@@ -1906,6 +1906,33 @@ cdef class pAdicZZpXCRElement(pAdicZZpXElement):
             sage: W.<w> = R.ext(f)
             sage: type(W(0)^0) == type(W(0))
             True
+
+        An exact exponent zero gives one even if the base is only
+        known to be zero to finite precision::
+
+            sage: z = W(0, 3)
+            sage: z^0, z^int(0), z^QQ(0), z^R(0)
+            (1 + O(w^25), 1 + O(w^25), 1 + O(w^25), 1 + O(w^25))
+            sage: (z^0).parent() is W
+            True
+            sage: z^2
+            O(w^6)
+            sage: z^(-1)
+            Traceback (most recent call last):
+            ...
+            PrecisionError: cannot divide by something indistinguishable from zero
+            sage: W(0)^(-2)
+            Traceback (most recent call last):
+            ...
+            ZeroDivisionError: cannot divide by zero
+
+        A base p-adic exponent indistinguishable from zero need not
+        equal zero::
+
+            sage: W(0)^R(0, 3)
+            Traceback (most recent call last):
+            ...
+            ValueError: 0^x is not defined for p-adic x: log(0) does not converge
         """
         self._normalize()
         cdef Integer right
@@ -1922,31 +1949,38 @@ cdef class pAdicZZpXCRElement(pAdicZZpXElement):
         cdef Integer base_level
         cdef pAdicZZpXCRElement ans
         cdef long i
-        if self._is_exact_zero():
-            # Return 0 except for 0^0 error or type error on the exponent.
-            if isinstance(_right, (Integer, Rational, int)) or (isinstance(_right, pAdicGenericElement) and _right._is_base_elt(self.prime_pow.prime)):
+        if self._is_exact_zero() or self._is_inexact_zero():
+            if isinstance(_right, (Integer, int, Rational)):
                 if _right == 0:
-                    return self.parent(1)
-                return self
+                    return self.parent().one()
+                if _right < 0:
+                    if self._is_exact_zero():
+                        raise ZeroDivisionError("cannot divide by zero")
+                    raise PrecisionError("cannot divide by something indistinguishable from zero")
+                if self._is_exact_zero():
+                    return self
+                if isinstance(_right, int):
+                    _right = Integer(_right)
+                if isinstance(_right, Rational):
+                    raise PrecisionError("need more precision")
+            elif isinstance(_right, pAdicGenericElement) and _right._is_base_elt(self.prime_pow.prime):
+                if _right._is_exact_zero():
+                    return self.parent().one()
+                if self._is_exact_zero():
+                    raise ValueError("0^x is not defined for p-adic x: log(0) does not converge")
+                raise PrecisionError("need more precision")
             else:
                 raise TypeError("exponent must be an integer, rational or base p-adic with the same prime")
-        elif self._is_inexact_zero():
-            # If an integer exponent, return an inexact zero of valuation right * self.ordp.  Otherwise raise an error.
-            if isinstance(_right, int):
-                _right = Integer(_right)
-            if isinstance(_right, Integer):
-                ans = self._new_c(0)
-                mpz_init_set_si(tmp, self.ordp)
-                mpz_mul(tmp, tmp, (<Integer>_right).value)
-                if mpz_cmp_si(tmp, maxordp) >= 0 or mpz_cmp_si(tmp, -maxordp) <= 0:
-                    raise ValueError("valuation overflow")
-                ans.ordp = mpz_get_si(tmp)
+            # Only positive integers scale the precision of an inexact zero.
+            ans = self._new_c(0)
+            mpz_init_set_si(tmp, self.ordp)
+            mpz_mul(tmp, tmp, (<Integer>_right).value)
+            if mpz_cmp_si(tmp, maxordp) >= 0 or mpz_cmp_si(tmp, -maxordp) <= 0:
                 mpz_clear(tmp)
-                return ans
-            elif isinstance(_right, Rational) or (isinstance(_right, pAdicGenericElement) and _right._is_base_elt(self.prime_pow.prime)):
-                raise ValueError("Need more precision")
-            else:
-                raise TypeError("exponent must be an integer, rational or base p-adic with the same prime")
+                raise ValueError("valuation overflow")
+            ans.ordp = mpz_get_si(tmp)
+            mpz_clear(tmp)
+            return ans
         if isinstance(_right, int):
             _right = Integer(_right)
         if isinstance(_right, Integer):
