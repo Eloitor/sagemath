@@ -151,6 +151,28 @@ cdef class pAdicTemplateElement(pAdicGenericElement):
             sage: A = Zq(25, type='capped-abs', names='b')
             sage: A.base_ring()(A(0, 5))
             O(5^5)
+
+        For a ramified extension, round up in units of the ground
+        uniformizer, even on a direct conversion from a tower::
+
+            sage: B = Qp(2, 12)
+            sage: L.<t> = B.extension(polygen(B)^2 - 2)
+            sage: B(L(0, 5))
+            O(2^3)
+            sage: B(L(0, -5))
+            O(2^-2)
+            sage: U.<a> = Qq(4, prec=12)
+            sage: W.<w> = U.extension(polygen(U)^2 - 2)
+            sage: B(W(0, 5)), B(W(0, 5), 2)
+            (O(2^3), O(2^2))
+            sage: B(W.zero())
+            0
+            sage: Zp(2)(W(0, -1))
+            O(2^0)
+            sage: Zp(2)(W(0, -2))
+            Traceback (most recent call last):
+            ...
+            ValueError: negative valuation
         """
         self.prime_pow = <PowComputer_?>parent.prime_pow
         pAdicGenericElement.__init__(self, parent)
@@ -169,11 +191,15 @@ cdef class pAdicTemplateElement(pAdicGenericElement):
             if self.prime_pow.prime != x.parent().prime():
                 raise TypeError("no conversion between padics when prime numbers differ")
             if not ((<pAdicGenericElement>x)._is_base_elt(self.prime_pow.prime) or x.parent() is self.parent()):
-                if self.prime_pow.deg == 1 and x.parent().absolute_e() == 1 and x.is_zero():
+                if self.prime_pow.deg == 1 and x.is_zero():
                     # The zero polynomial can lose the precision of its constant term.
-                    if not self.prime_pow.in_field and x.valuation() < 0:
+                    # A ground element of order k has order e*k upstairs.
+                    prec = x.precision_absolute()
+                    if prec != infinity:
+                        prec = -((-prec) // x.parent().absolute_e())
+                    if not self.prime_pow.in_field and prec < 0:
                         raise ValueError("negative valuation")
-                    absprec = min(absprec, x.precision_absolute())
+                    absprec = min(absprec, prec)
                     x = []
                 elif x.parent().modulus().change_ring(self.base_ring()) == self.parent().modulus():
                     x = x.polynomial().change_ring(self.base_ring()).list()
