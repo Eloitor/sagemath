@@ -1243,7 +1243,8 @@ cdef class PowComputer_ZZ_pX_FM(PowComputer_ZZ_pX):
         # For now, we don't do anything complicated with poly
         if isinstance(poly, ntl_ZZ_pX) and (<ntl_ZZ_pX>poly).c is self.c:
             ZZ_pX_Modulus_build(self.mod, (<ntl_ZZ_pX>poly).x)
-            if prec_cap == ram_prec_cap:
+            # At precision one both caps coincide even in a ramified extension.
+            if not isinstance(self, PowComputer_ZZ_pX_FM_Eis):
                 self.e = 1
                 self.f = ZZ_pX_deg((<ntl_ZZ_pX>poly).x)
             else:
@@ -1595,7 +1596,8 @@ cdef class PowComputer_ZZ_pX_small(PowComputer_ZZ_pX):
                 (<ntl_ZZ_pContext_class>self.c[i]).restore_c()
                 ZZ_pX_conv_modulus(tmp, pol, (<ntl_ZZ_pContext_class>self.c[i]).x)
                 ZZ_pX_Modulus_build(self.mod[i], tmp)
-            if prec_cap == ram_prec_cap:
+            # At precision one both caps coincide even in a ramified extension.
+            if not isinstance(self, PowComputer_ZZ_pX_small_Eis):
                 self.e = 1
                 self.f = ZZ_pX_deg((<ntl_ZZ_pX>poly).x)
             else:
@@ -1962,7 +1964,8 @@ cdef class PowComputer_ZZ_pX_big(PowComputer_ZZ_pX):
             ZZ_pX_Modulus_build(self.top_mod, tmp)
             self.context_dict = {}
             self.modulus_dict = {}
-            if prec_cap == ram_prec_cap:
+            # At precision one both caps coincide even in a ramified extension.
+            if not isinstance(self, PowComputer_ZZ_pX_big_Eis):
                 self.e = 1
                 self.f = ZZ_pX_deg((<ntl_ZZ_pX>poly).x)
             else:
@@ -2376,6 +2379,21 @@ def PowComputer_ext_maker(prime, cache_limit, prec_cap, ram_prec_cap, in_field, 
         sage: PC = PowComputer_ext_maker(5, 10, 10, 20, False, ntl.ZZ_pX([-5, 0, 1], 5^10), 'small','e',ntl.ZZ_pX([1],5^10))
         sage: PC
         PowComputer_ext for 5, with polynomial [9765620 0 1]
+
+    A ramified ring at precision one has the same coefficient
+    precision as an unramified ring. The generator is still a
+    uniformizer in the former case::
+
+        sage: R.<x> = ZZ[]
+        sage: A.<w> = ZpFM(2, 8).extension(x^2 - 2, prec=1)
+        sage: w.valuation(), w == 0
+        (1, True)
+        sage: B.<t> = ZpCA(2, 8).extension(x^2 - 2, prec=1)
+        sage: t.valuation(), t == 0
+        (1, True)
+        sage: C.<a> = ZqCA(4, 1, implementation='NTL')
+        sage: a.valuation(), a == 0
+        (0, False)
     """
     cdef Integer _prime = <Integer>Integer(prime)
     cdef long _cache_limit = mpz_get_si((<Integer>Integer(cache_limit)).value)
