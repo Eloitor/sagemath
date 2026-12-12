@@ -322,6 +322,39 @@ class RelativeRamifiedExtensionFieldCappedRelative(EisensteinExtensionGeneric, p
         2-adic Eisenstein Extension Field in w defined by x^4 + 2*a*x^2 - 16*x - 6*a over its base field
         sage: w^4 + 2*a*w^2 - 16*w - 6*a == 0
         True
+
+    TESTS:
+
+    A fractional coefficient can give an order that is not a multiple
+    of the ramification index. Normalize by the extension uniformizer::
+
+        sage: K.<a> = Qq(9, prec=10)
+        sage: W.<w> = K.extension(polygen(K)^2 - 3)
+        sage: t = K(1/3, 4)
+        sage: z = W([0, t])
+        sage: z.valuation(), z.precision_absolute(), 3*z == w
+        (-1, 9, True)
+
+    Integer coefficients must be scaled in the same way as coefficients
+    in the unramified field, even at odd primes::
+
+        sage: 3 * W([t, 1]) == 1 + 3*w
+        True
+        sage: W([t, 1]) == W([t, K(1)])
+        True
+
+    A coefficient from the ground field needs its order in powers
+    of the extension uniformizer before normalization::
+
+        sage: K.<a> = Qq(4, prec=5)
+        sage: W.<w> = K.extension(polygen(K)^2 - 2)
+        sage: t = K.base_ring()(1/2)
+        sage: z = W([t])
+        sage: z.valuation(), z.unit_part() == 1
+        (-2, True)
+        sage: z = W([0, t])
+        sage: z.valuation(), 2*z == w
+        (-1, True)
     """
     def __init__(self, exact_modulus, approx_modulus, prec, print_mode, shift_seed, names, implementation):
         """
@@ -402,6 +435,16 @@ class RelativeRamifiedExtensionFieldFloatingPoint(EisensteinExtensionGeneric, pA
         2-adic Eisenstein Extension Field in w defined by x^4 + 2*a*x^2 - 16*x - 6*a over its base field
         sage: w^4 + 2*a*w^2 - 16*w - 6*a == 0
         True
+
+    TESTS:
+
+    Normalize a fractional coefficient in a nonconstant position::
+
+        sage: K.<a> = QqFP(4)
+        sage: W.<w> = K.extension(polygen(K)^3 + 2*polygen(K) - 2)
+        sage: z = W([0, K(1/2)])
+        sage: z.valuation(), 2*z == w
+        (-2, True)
     """
     def __init__(self, exact_modulus, approx_modulus, prec, print_mode, shift_seed, names, implementation):
         """

@@ -367,37 +367,24 @@ cdef int cconv(celement out, x, long prec, long valshift, PowComputer_ prime_pow
 
     - ``x`` -- a Sage element that can be converted to a `p`-adic element
 
-    - ``prec`` -- a ``long``, giving the precision desired: absolute if `valshift =
-      0`, relative if `valshift > 0`
+    - ``prec`` -- a ``long``, the desired precision after division
 
     - ``valshift`` -- the power of the uniformizer to divide by before storing
       the result in ``out``
 
     - ``prime_pow`` -- a ``PowComputer`` for the ring
     """
-    cdef celement xx, shift
-    if valshift < 0:
-        if not isinstance(x, list):
-            raise NotImplementedError
-        # Since our polynomials are stored with ring coefficients, we need to shift the entries of x
-        baseshift = -valshift // prime_pow.e
-        shifted_x = [c << baseshift for c in x]
-        R = prime_pow.poly_ring
-        xx = R(shifted_x)
-        shift = R([R.base_ring().uniformizer_pow(baseshift)])
-        cshift_notrunc(shift, shift, valshift, prec, prime_pow, False)
-    else:
-        xx = prime_pow.poly_ring(x)
+    # For negative orders the coefficients live in a field. Coerce
+    # them before scaling so that a shift on a Python or Sage integer
+    # is never interpreted as multiplication by a power of two.
+    cdef celement xx = prime_pow.poly_ring(x)
     if xx is x:
         out._coeffs = xx._coeffs[:]
     else:
         out._coeffs = xx._coeffs
-    if valshift > 0:
+    if valshift:
         cshift_notrunc(out, out, -valshift, prec, prime_pow, True)
-    elif valshift == 0:
-        creduce(out, out, prec, prime_pow)
-    elif valshift < 0:
-        cdivunit(out, out, shift, prec, prime_pow)
+    else:
         creduce(out, out, prec, prime_pow)
 
 cdef inline long cconv_mpz_t(celement out, mpz_t x, long prec, bint absolute, PowComputer_ prime_pow) except -2:
