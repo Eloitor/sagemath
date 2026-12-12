@@ -244,8 +244,8 @@ class pAdicExtensionGeneric(pAdicGeneric):
         Return ``True`` if ``self == other`` and ``False`` otherwise.
 
         We consider two `p`-adic rings or fields to be equal if they are
-        equal mathematically, and also have the same precision cap and
-        printing parameters.
+        equal mathematically, and also have the same implementation,
+        precision cap and printing parameters.
 
         EXAMPLES::
 
@@ -258,11 +258,23 @@ class pAdicExtensionGeneric(pAdicGeneric):
             True
             sage: R is S
             True
+
+        Distinct implementations must give distinct keys for cached
+        constructions such as polynomial rings::
+
+            sage: F.<a> = Qq(4, implementation='FLINT')
+            sage: N.<a> = Qq(4, implementation='NTL')
+            sage: F == N
+            False
+            sage: P = F['t']
+            sage: N['t'].base_ring() is N
+            True
         """
         if not isinstance(other, pAdicExtensionGeneric):
             return False
 
-        return (self.ground_ring() == other.ground_ring() and
+        return (self._implementation == other._implementation and
+                self.ground_ring() == other.ground_ring() and
                 self.defining_polynomial() == other.defining_polynomial() and
                 self.precision_cap() == other.precision_cap() and
                 self._printer.richcmp_modes(other._printer, op_EQ))
