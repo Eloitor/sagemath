@@ -1172,7 +1172,11 @@ class Vertex(SageObject):
             sage: v1 = Vertex(7,0,Matrix(ZZ,2,2,[1,2,3,18]))
             sage: v1 == v1
             True
+            sage: v1 == 0
+            False
         """
+        if not isinstance(other, Vertex):
+            return NotImplemented
         if self.p != other.p:
             return False
         if self.label != other.label:
@@ -1196,7 +1200,7 @@ class Vertex(SageObject):
             sage: v1 != v1
             False
         """
-        return not self.__eq__(other)
+        return not (self == other)
 
 
 class Edge(SageObject):
@@ -1254,8 +1258,7 @@ class Edge(SageObject):
 
             sage: from sage.modular.btquotients.btquotient import Edge
             sage: Y = BruhatTitsQuotient(5,11)
-            sage: el = Y.get_edge_list()
-            sage: e1 = el.pop()
+            sage: e1 = Y.get_edge_list()[-1]
             sage: e2 = Edge(5,e1.label,e1.rep,e1.origin,e1.target)
             sage: TestSuite(e2).run()
         """
@@ -1301,26 +1304,43 @@ class Edge(SageObject):
             sage: e1 = Edge(7,0,Matrix(ZZ,2,2,[1,2,3,18]),v1,v2)
             sage: e1 == e1
             True
+
+        Opposite edges in a quotient refer back to one another. Compare
+        both directions, including the links on the reverse edge::
+
+            sage: from copy import deepcopy
+            sage: e1.opposite = Edge(7, 0, v2.rep, v2, v1, opposite=e1)
+            sage: e2 = deepcopy(e1)
+            sage: e1 == e1, e1 == e2, e1 != e2
+            (True, True, False)
+            sage: e2.opposite.links.append(1)
+            sage: e1 == e2, e2 != e1
+            (False, True)
+            sage: e2.opposite = None
+            sage: e1 == e2, e2 == e1, e1 == v1, v1 == e1
+            (False, False, False, False)
         """
-        if self.p != other.p:
-            return False
-        if self.label != other.label:
-            return False
-        if self.rep != other.rep:
-            return False
-        if self.origin != other.origin:
-            return False
-        if self.target != other.target:
-            return False
-        if self.links != other.links:
-            return False
-        if self.opposite != other.opposite:
-            return False
-        if self.determinant != other.determinant:
-            return False
-        if self.valuation != other.valuation:
-            return False
-        return self.parity == other.parity
+        if not isinstance(other, Edge):
+            return NotImplemented
+
+        def data(e):
+            return (e.p, e.label, e.rep, e.origin, e.target, e.links,
+                    e.determinant, e.valuation, e.parity)
+
+        # Stop on a repeated pair, even for partially assembled graphs.
+        seen = set()
+        left, right = self, other
+        while left is not right:
+            if left is None or right is None:
+                return False
+            pair = (id(left), id(right))
+            if pair in seen:
+                break
+            if data(left) != data(right):
+                return False
+            seen.add(pair)
+            left, right = left.opposite, right.opposite
+        return True
 
     def __ne__(self, other):
         """
@@ -1335,7 +1355,7 @@ class Edge(SageObject):
             sage: e1 != e1
             False
         """
-        return not self.__eq__(other)
+        return not (self == other)
 
 
 class BruhatTitsQuotient(SageObject, UniqueRepresentation):
