@@ -122,6 +122,16 @@ class pAdicRelativeBaseringInjection(Morphism):
             sage: g = f.section()
             sage: g(a + w - w)
             a + O(5^2)
+
+        The section can also have the ring of integers as its codomain::
+
+            sage: A = K.integer_ring()
+            sage: A(W.one()).parent() is A
+            True
+            sage: A(W(1/5))
+            Traceback (most recent call last):
+            ...
+            ValueError: negative valuation
         """
         return pAdicRelativeBaseringSection(self.codomain(), self.domain())
 
@@ -175,7 +185,7 @@ class pAdicRelativeBaseringSection(Morphism):
         f = x.polynomial()
         if f.degree() > 0:
             raise ValueError("Element not contained in base ring")
-        return f[0]
+        return self.codomain()(f[0])
 
     def _call_with_args(self, x, args=(), kwds={}):
         """
