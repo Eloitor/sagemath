@@ -2941,6 +2941,21 @@ class BruhatTitsQuotient(SageObject, UniqueRepresentation):
             sage: X = BruhatTitsQuotient(3,17)
             sage: len(X._get_hecke_data(5))
             2
+
+        At level 21 the order units and the side pairing reach only
+        three of the six classes at 5. The other vertex stabilizer
+        supplies a missing generator::
+
+            sage: X = BruhatTitsQuotient(3, 7)
+            sage: len(X._get_hecke_data(5)[0])
+            6
+            sage: H = X.harmonic_cocycles(2, prec=10)
+            sage: H.hecke_operator(5).matrix()[0, 0].rational_reconstruction()
+            -2
+            sage: H = X.harmonic_cocycles(4, prec=40)
+            sage: f = H.hecke_operator(5).matrix().charpoly()
+            sage: [c.rational_reconstruction() for c in f.list()]
+            [-3456, -1488, -108, 16, 1]
         """
         E = self.get_edge_list()
         if (self.level() * self.Nplus()) % l == 0:
@@ -2965,7 +2980,7 @@ class BruhatTitsQuotient(SageObject, UniqueRepresentation):
         alpha0 = self._conv(alpha1)
 
         alpha = Matrix(QQ, 4, 1, alpha1)
-        alphamat = self.embed_quaternion(alpha)
+        edge_precision = 1 + max(e.valuation for e in E)
         letters = self.get_nontorsion_generators()
         letters += [g for g in self._find_elements_in_order(1)
                     if prod([self._character(ZZ((v * Matrix(ZZ, 4, 1, g))[0, 0]))
@@ -2987,11 +3002,23 @@ class BruhatTitsQuotient(SageObject, UniqueRepresentation):
                     n.append(0)
                 yield [v[x] for x in n]
 
-        conv_list = [self._conv(x) for x in letters]
-        for n_iters, wd in enumerate(enumerate_words(conv_list)):
-            if len(T) == l + 1:
-                break
-            v = prod(wd)
+        if Sset:
+            # At a good prime the units account only for the stabilizer
+            # of the initial vertex. Include the other vertex stabilizers.
+            letters.extend(g for stab in self.get_vertex_stabs()[1:]
+                           for g, _, nontrivial in stab if nontrivial)
+            generators = [self._conv(x) for x in letters]
+            pending = deque([self.get_quaternion_algebra().one()])
+        else:
+            words = enumerate_words([self._conv(x) for x in letters])
+
+        while len(T) < l + 1:
+            if Sset:
+                if not pending:
+                    raise ArithmeticError(f"found only {len(T)} of {l + 1} Hecke classes at {l}")
+                v = pending.popleft()
+            else:
+                v = prod(next(words))
             v0 = v * alpha0
             vinv = self.get_quaternion_algebra()(v0 ** (-1))
             new = True
@@ -3003,20 +3030,26 @@ class BruhatTitsQuotient(SageObject, UniqueRepresentation):
                     break
             if new:
                 v1 = BB * Matrix(QQ, 4, 1, v.coefficient_tuple())
+                # Embed the exact product at a common precision. An edge
+                # needs one more digit than the valuation of its determinant.
+                coords = BB * Matrix(QQ, 4, 1, v0.coefficient_tuple())
+                nn = v0.reduced_norm().valuation(p)
                 success = False
                 while not success:
                     try:
-                        x = self.embed_quaternion(v1, prec=max(self._prec, 40),
-                                                  exact=False) * alphamat
-                        nn = x.determinant().valuation()
+                        prec = max(self._prec, 40, nn + edge_precision)
+                        x = self.embed_quaternion(coords, prec=prec)
                         dcr = [DoubleCosetReduction(self, x.adjugate() * e.rep,
                                                     extrapow=nn) for e in E]
                         T.append([v1, dcr])
                         success = True
                     except (PrecisionError, NotImplementedError):
                         self._increase_precision(10)
-                        alphamat = self.embed_quaternion(alpha, prec=max(self._prec, 40), exact=False)
                 T0.append(v0)
+                if Sset and len(T) < l + 1:
+                    # The coset test is invariant under left multiplication.
+                    # Expand each new class just once.
+                    pending.extend(g * v for g in generators)
         return T, alpha
 
     def _find_equivalent_vertex(self, v0, V=None, valuation=None):
