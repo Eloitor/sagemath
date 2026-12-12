@@ -3040,6 +3040,7 @@ class BruhatTitsQuotient(SageObject, UniqueRepresentation):
 
         A pair ``g``, ``v``, where ``v`` is a Vertex in ``V``
         equivalent to ``v0``, and ``g`` is such that `g\cdot v_0= v`.
+        Return ``(0, None)`` if there is no such vertex.
 
         EXAMPLES::
 
@@ -3048,12 +3049,29 @@ class BruhatTitsQuotient(SageObject, UniqueRepresentation):
             sage: M.set_immutable()
             sage: X._find_equivalent_vertex(M)[-1] in X.get_vertex_list()
             True
+
+        TESTS:
+
+        A restricted search must return a vertex from the given list,
+        even after a successful search in the whole quotient::
+
+            sage: X._find_equivalent_vertex(M, [])
+            (0, None)
+            sage: from copy import copy
+            sage: v = X._find_equivalent_vertex(M)[1]
+            sage: w = copy(v)
+            sage: X._find_equivalent_vertex(M, [w])[1] is w
+            True
+            sage: X._find_equivalent_vertex(M)[1] is v
+            True
         """
-        try:
-            return self._cached_vertices[v0]
-        except KeyError:
-            pass
-        if V is None:
+        # Only the full domain is fixed. For a varying list of candidates
+        # _are_equivalent already caches the individual matrix pairs.
+        unrestricted = V is None
+        if unrestricted:
+            hit = self._cached_vertices.get(v0)
+            if hit is not None:
+                return hit
             V = self.get_vertex_list()
         if valuation is None:
             valuation = v0.determinant().valuation(self._p)
@@ -3063,7 +3081,8 @@ class BruhatTitsQuotient(SageObject, UniqueRepresentation):
                 continue
             g = self._are_equivalent(v0, v.rep, False, valuation + v.valuation)
             if g is not None:
-                self._cached_vertices[v0] = (g, v)
+                if unrestricted:
+                    self._cached_vertices[v0] = (g, v)
                 return g, v
         return 0, None
 
@@ -3077,7 +3096,7 @@ class BruhatTitsQuotient(SageObject, UniqueRepresentation):
             edge in the Bruhat-Tits tree
 
         - ``E`` -- list (default: ``None``); if a list of Edge is given,
-            restrict the search to the vertices in ``E``. Otherwise
+            restrict the search to the edges in ``E``. Otherwise
             use all the edges in a fundamental domain.
 
         - ``valuation`` -- integer (default: ``None``); the valuation
@@ -3087,7 +3106,8 @@ class BruhatTitsQuotient(SageObject, UniqueRepresentation):
         OUTPUT:
 
         A pair ``g``, ``e``, where ``e`` is an Edge in ``E``
-        equivalent to ``e0``, and ``g`` is such that `g\cdot e_0= e`.
+        equivalent to ``e0``, and ``g`` is such that `g\cdot e = e_0`.
+        Return ``(0, None)`` if there is no such edge.
 
         EXAMPLES::
 
@@ -3096,25 +3116,41 @@ class BruhatTitsQuotient(SageObject, UniqueRepresentation):
             sage: M.set_immutable()
             sage: X._find_equivalent_edge(M)[-1] in X.get_edge_list()
             True
+
+        TESTS:
+
+        Start with the opposite orientation. A restricted search must
+        neither read nor replace the cached representative::
+
+            sage: from copy import copy
+            sage: e = X.get_edge_list()[0].opposite
+            sage: f = copy(e)
+            sage: X._find_equivalent_edge(e.rep, [f])[1] is f
+            True
+            sage: X._find_equivalent_edge(e.rep)[1] is e
+            True
+            sage: X._find_equivalent_edge(e.rep, [])
+            (0, None)
         """
-        try:
-            return self._cached_edges[e0]
-        except KeyError:
-            pass
+        unrestricted = E is None
+        if unrestricted:
+            hit = self._cached_edges.get(e0)
+            if hit is not None:
+                return hit
         if valuation is None:
             valuation = e0.determinant().valuation(self._p)
         parity = valuation % 2
-        if E is None:
-            if parity == 0:
-                E = self._edge_list
-            else:
-                E = [e.opposite for e in self._edge_list]
+        if unrestricted:
+            E = self.get_edge_list()
+            if parity:
+                E = (e.opposite for e in E)
         for e in E:
             if e.parity != parity:
                 continue
             g = self._are_equivalent(e.rep, e0, True, valuation + e.valuation)
             if g is not None:
-                self._cached_edges[e0] = (g, e)
+                if unrestricted:
+                    self._cached_edges[e0] = (g, e)
                 return g, e
         return 0, None
 
@@ -3557,6 +3593,20 @@ class BruhatTitsQuotient(SageObject, UniqueRepresentation):
             sage: X.get_graph() # optional - magma
             Multi-graph on 24 vertices
 
+        TESTS:
+
+        Rebuilding the domain must not attach new edges to old vertices::
+
+            sage: X = BruhatTitsQuotient(3, 5)
+            sage: e = X.get_edge_list()[0]
+            sage: n = len(e.links)
+            sage: X._compute_quotient()
+            sage: V = X.get_vertex_list()
+            sage: all(e.origin is V[e.origin.label] for e in X.get_list())
+            True
+            sage: len(e.links) == n
+            True
+
         AUTHORS:
 
         - Cameron Franc (2012-02-20)
@@ -3657,6 +3707,11 @@ class BruhatTitsQuotient(SageObject, UniqueRepresentation):
                 raise RuntimeError('Number of vertices different '
                                    'from expected.')
 
+        # These results refer to objects or labels of the previous domain.
+        self._cached_vertices.clear()
+        self._cached_edges.clear()
+        self._cached_paths.clear()
+        self._cached_decomps.clear()
         self._nontorsion_generators = nontorsion_generators
         self._boundary = {vv.rep: vv for vv in vertex_list}
         self._edge_list = edge_list
