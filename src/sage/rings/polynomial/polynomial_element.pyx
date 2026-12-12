@@ -12801,6 +12801,71 @@ cdef class Polynomial_generic_dense_inexact(Polynomial_generic_dense):
 
     - Xavier Caruso (2013-03)
     """
+    cdef get_coeff_c(self, Py_ssize_t i):
+        # A coefficient beyond degree() may still carry finite precision.
+        if 0 <= i < len(self._coeffs):
+            return self._coeffs[i]
+        return self._parent._base.zero()
+
+    def __getitem__(self, n):
+        r"""
+        Return a coefficient or a truncation, including inexact zeros.
+
+        EXAMPLES::
+
+            sage: # needs sage.rings.padics
+            sage: K.<a> = Qq(9, 10)
+            sage: R.<t> = K[]
+            sage: f = R([1, K(0).add_bigoh(3)])
+            sage: f.degree(), f.prec_degree()
+            (0, 1)
+            sage: f[1], f[:2][1], f[:1][1]
+            (O(3^3), O(3^3), 0)
+            sage: f[-1], f[2]
+            (0, 0)
+        """
+        if not isinstance(n, slice):
+            return self.get_coeff_c(pyobject_to_long(n))
+        if n.start is not None or n.step is not None:
+            return Polynomial.__getitem__(self, n)
+        stop = n.stop
+        if stop is None or stop > len(self._coeffs):
+            stop = len(self._coeffs)
+        return self.truncate(max(0, operator.index(stop)))
+
+    cpdef Polynomial truncate(self, long n):
+        r"""
+        Return this polynomial modulo `x^n`, retaining coefficient precision.
+
+        EXAMPLES::
+
+            sage: # needs sage.rings.padics
+            sage: K.<a> = Qq(9, 10)
+            sage: R.<t> = K[]
+            sage: f = R([1, K(0).add_bigoh(3), 0, 1])
+            sage: g = f.truncate(3)
+            sage: g.prec_degree(), g[1]
+            (1, O(3^3))
+            sage: f.truncate(0).prec_degree(), f.truncate(1).prec_degree()
+            (-1, 0)
+            sage: h = R([1, 1]) * R([1, K(0).add_bigoh(3)])
+            sage: h[2]
+            O(3^3)
+        """
+        return self._new_generic(self._coeffs[:n])
+
+    cdef Polynomial _new_generic(self, list coeffs):
+        # The generic constructor strips all trailing zeros. Use the same
+        # normalization as for direct construction, also for truncated products.
+        cdef Polynomial_generic_dense result = self._new_c(coeffs, self._parent)
+        result._normalize()
+        return result
+
+    cdef _inplace_truncate(self, long n):
+        self._coeffs = self._coeffs[:n]
+        self._normalize()
+        return self
+
     cdef int _normalize(self) except -1:
         r"""
         TESTS::
