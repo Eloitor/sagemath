@@ -243,9 +243,9 @@ class pAdicExtensionGeneric(pAdicGeneric):
         """
         Return ``True`` if ``self == other`` and ``False`` otherwise.
 
-        We consider two `p`-adic rings or fields to be equal if they are
-        equal mathematically, and also have the same precision cap and
-        printing parameters.
+        Equality of extension parents takes account of the ground ring,
+        the exact defining polynomial, the precision cap and the printing
+        parameters.
 
         EXAMPLES::
 
@@ -258,12 +258,28 @@ class pAdicExtensionGeneric(pAdicGeneric):
             True
             sage: R is S
             True
+
+        The hash uses the exact defining polynomial. Two different
+        polynomials can agree at the working precision::
+
+            sage: K = Qp(2, 5)
+            sage: x = polygen(ZZ)
+            sage: A = K.extension(x^2 + x + 1, names='a')
+            sage: B = K.extension(x^2 + x + 257, names='a')
+            sage: A.defining_polynomial() == B.defining_polynomial()
+            True
+            sage: A.defining_polynomial(exact=True) == B.defining_polynomial(exact=True)
+            False
+            sage: A == B
+            False
+            sage: (B in [A]) == (B in {A})
+            True
         """
         if not isinstance(other, pAdicExtensionGeneric):
             return False
 
         return (self.ground_ring() == other.ground_ring() and
-                self.defining_polynomial() == other.defining_polynomial() and
+                self.defining_polynomial(exact=True) == other.defining_polynomial(exact=True) and
                 self.precision_cap() == other.precision_cap() and
                 self._printer.richcmp_modes(other._printer, op_EQ))
 
