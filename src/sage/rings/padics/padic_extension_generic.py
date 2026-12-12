@@ -53,6 +53,25 @@ class pAdicExtensionGeneric(pAdicGeneric):
             sage: S.<x> = R[]
             sage: f = x^5 + 75*x^3 - 15*x^2 +125*x - 5
             sage: W.<w> = R.ext(f)  # indirect doctest
+
+        TESTS:
+
+        In a two-step extension, coercion from the ground field
+        must use the same injection as coercion from the intermediate
+        unramified field, including for a zero of finite precision::
+
+            sage: K.<a> = Qq(4, prec=12)
+            sage: B = K.base_ring()
+            sage: L.<t> = K.extension(polygen(K)^2 - 2)
+            sage: x = B(0, 3)
+            sage: L(x), L(K(x)), L(x, absprec=8)
+            (O(t^6), O(t^6), O(t^6))
+            sage: L(B(0, -3))
+            O(t^-6)
+            sage: L(B.integer_ring()(0, 3))
+            O(t^6)
+            sage: L(B(8, 5)) == L(8)
+            True
         """
         #type checking done in factory
         self._given_poly = poly
@@ -65,7 +84,10 @@ class pAdicExtensionGeneric(pAdicGeneric):
         print_mode['var_name'] = names[0]
         names = names[0]
         pAdicGeneric.__init__(self, R, R.prime(), prec, print_mode, names, element_class)
-        self._populate_coercion_lists_(coerce_list=[R])
+        # The relative polynomial implementation registers its own
+        # injection from R. A second, generic map can take precedence
+        # when constructing a composite coercion through R.
+        self._populate_coercion_lists_(coerce_list=[] if self._implementation == 'Polynomial' else [R])
 
     def _coerce_map_from_(self, R):
         """
