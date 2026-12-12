@@ -86,9 +86,20 @@ class pAdicRelativeBaseringInjection(Morphism):
             sage: f = W.coerce_map_from(K)
             sage: f(a+5)  # indirect doctest
             a + (4*a^2 + 4*a + 3)*w^3 + (a + 2)*w^4 + (2*a^2 + 4*a + 2)*w^5 + O(w^6)
+
+        Absolute precision is measured in powers of the local
+        uniformizer, even when the input is indistinguishable from zero::
+
+            sage: f(K(0, 1))
+            O(w^3)
+            sage: f(K(0, -1))
+            O(w^-3)
+            sage: f(K.zero())
+            0
         """
         if x.is_zero():
-            return self.codomain()(0,x.precision_absolute())
+            S = self.codomain()
+            return S(0, S.relative_ramification_index() * x.precision_absolute())
         return self.codomain()([x])
 
     def _call_with_args(self, x, args=(), kwds={}):
