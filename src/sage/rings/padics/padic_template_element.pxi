@@ -132,6 +132,25 @@ cdef class pAdicTemplateElement(pAdicGenericElement):
             sage: K0 = K.base_ring()
             sage: K0(K(1))
             1 + O(5^20)
+
+        A zero ball in an unramified extension restricts to a ball
+        of the same absolute precision in the base::
+
+            sage: K0(K(0, 5))
+            O(5^5)
+            sage: K0(K(0, -5))
+            O(5^-5)
+            sage: K0(K(0, 5), 3)
+            O(5^3)
+            sage: K0(K.zero())
+            0
+            sage: Zp(5)(K(0, -5))
+            Traceback (most recent call last):
+            ...
+            ValueError: negative valuation
+            sage: A = Zq(25, type='capped-abs', names='b')
+            sage: A.base_ring()(A(0, 5))
+            O(5^5)
         """
         self.prime_pow = <PowComputer_?>parent.prime_pow
         pAdicGenericElement.__init__(self, parent)
@@ -150,7 +169,13 @@ cdef class pAdicTemplateElement(pAdicGenericElement):
             if self.prime_pow.prime != x.parent().prime():
                 raise TypeError("no conversion between padics when prime numbers differ")
             if not ((<pAdicGenericElement>x)._is_base_elt(self.prime_pow.prime) or x.parent() is self.parent()):
-                if x.parent().modulus().change_ring(self.base_ring()) == self.parent().modulus():
+                if self.prime_pow.deg == 1 and x.parent().absolute_e() == 1 and x.is_zero():
+                    # The zero polynomial can lose the precision of its constant term.
+                    if not self.prime_pow.in_field and x.valuation() < 0:
+                        raise ValueError("negative valuation")
+                    absprec = min(absprec, x.precision_absolute())
+                    x = []
+                elif x.parent().modulus().change_ring(self.base_ring()) == self.parent().modulus():
                     x = x.polynomial().change_ring(self.base_ring()).list()
                 else:
                     if x.polynomial().degree() >= 1:
