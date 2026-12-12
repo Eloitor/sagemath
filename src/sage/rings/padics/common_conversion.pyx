@@ -317,6 +317,16 @@ cdef long comb_prec(iprec, long prec) except? -10000:
         OverflowError: precision overflow
         sage: K([K.base_ring()(0, 3)], absprec=M)
         O(2^3)
+        sage: K([K.base_ring()(0, 3)], absprec=int(2^80))
+        O(2^3)
+        sage: K([0], absprec=int(2^80))
+        Traceback (most recent call last):
+        ...
+        OverflowError: precision overflow
+        sage: K([0], absprec=int(-2^80))
+        Traceback (most recent call last):
+        ...
+        OverflowError: precision overflow
     """
     if iprec is infinity:
         return prec
@@ -331,7 +341,11 @@ cdef long comb_prec(iprec, long prec) except? -10000:
         else:
             result = mpz_get_si(intprec.value)
     elif isinstance(iprec, int):
-        result = min(PyLong_AsLong(iprec), prec)
+        try:
+            result = min(PyLong_AsLong(iprec), prec)
+        except OverflowError:
+            # A large positive request can still have a finite minimum.
+            return comb_prec(Integer(iprec), prec)
     else:
         return comb_prec(Integer(iprec), prec)
     if result <= minusmaxordp or result >= maxordp:
