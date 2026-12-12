@@ -49,6 +49,37 @@ cdef long minusmaxordp = -maxordp
 cdef Integer temp = PY_NEW(Integer)
 cdef Rational rat_temp = PY_NEW(Rational)
 
+
+cdef inline long _scaled_order(long k, pAdicGenericElement x,
+                               PowComputer_class prime_pow) except? -10000:
+    """
+    Express a finite order of ``x`` in powers of the target uniformizer.
+    """
+    cdef long source_e, limit, ratio = prime_pow.e
+    if not x._is_base_elt(prime_pow.prime):
+        source_e = x.parent().absolute_e()
+        if source_e <= 0 or ratio % source_e:
+            raise ValueError("incompatible ramification indices")
+        ratio //= source_e
+    # Divide the indices first. Even when the ratio is one, k * e
+    # need not fit in a long. Both endpoints encode infinite orders.
+    limit = (maxordp - 1) // ratio
+    if k < -limit or k > limit:
+        raise OverflowError("precision overflow")
+    return k * ratio
+
+
+cdef inline long _shifted_order(long k, long shift) except? -10000:
+    """
+    Account for the power of the uniformizer in a coefficient list.
+    """
+    if k == maxordp or k == minusmaxordp:
+        return k
+    if k >= maxordp - shift:
+        raise OverflowError("precision overflow")
+    return k + shift
+
+
 cdef long get_ordp(x, PowComputer_class prime_pow) except? -10000:
     """
     Determine the valuation of the `p`-adic element
@@ -78,8 +109,40 @@ cdef long get_ordp(x, PowComputer_class prime_pow) except? -10000:
 
     - a long, giving the valuation of the resulting `p`-adic element.
       If the input is zero, returns ``maxordp``
+
+    TESTS:
+
+    Coefficients in the ground field and in the unramified base
+    give the same valuation in the ramified extension::
+
+        sage: K.<a> = Qq(4, prec=12)
+        sage: B = K.base_ring()
+        sage: W.<w> = K.extension(polygen(K)^2 - 2)
+        sage: z = W([B(0, 3)])
+        sage: z.valuation(), z.precision_absolute(), z.is_zero()
+        (6, 6, True)
+        sage: t = W([0, B(8, 5)])
+        sage: t.valuation(), t.precision_absolute(), t == W([0, K(8, 5)])
+        (7, 11, True)
+
+    A coefficient can have the largest representable scaled
+    order, yet multiplying it by the uniformizer can reach the
+    reserved endpoint. Check before applying any requested cap::
+
+        sage: from struct import calcsize
+        sage: n = 2^(8 * calcsize('l') - 3) - 1
+        sage: W([K(0, n)]).precision_absolute() == 2*n
+        True
+        sage: W([0, K(0, n)]).precision_absolute()
+        Traceback (most recent call last):
+        ...
+        OverflowError: precision overflow
+        sage: W(K(0, n+1), absprec=4).precision_absolute()
+        Traceback (most recent call last):
+        ...
+        OverflowError: precision overflow
     """
-    cdef long k, n, p, curterm, shift, f, ratio, e = prime_pow.e
+    cdef long k, n, p, curterm, shift, f, e = prime_pow.e
     cdef Integer value
     cdef GEN pari_tmp
     if isinstance(x, int):
@@ -123,27 +186,24 @@ cdef long get_ordp(x, PowComputer_class prime_pow) except? -10000:
                     if isinstance(b, (list, tuple)):
                         raise ValueError("list nesting too deep")
                     curterm = get_ordp(b, prime_pow)
-                    k = min(k, curterm + shift, maxordp)
+                    k = min(k, _shifted_order(curterm, shift))
             else:
                 curterm = get_ordp(a, prime_pow)
-                k = min(k, curterm + shift, maxordp)
+                k = min(k, _shifted_order(curterm, shift))
             if e != 1:
                 shift += 1
         # We don't want to multiply by e again.
         return k
     elif isinstance(x, pAdicGenericElement):
         if x.parent().is_relaxed():
-            return x.valuation()
-        k = (<pAdicGenericElement>x).valuation_c()
-        if not (<pAdicGenericElement>x)._is_base_elt(prime_pow.prime):
-            # We have to be careful with overflow
-            ratio = e // x.parent().absolute_e()
-            if k >= maxordp // ratio:
+            if (<pAdicGenericElement>x)._is_exact_zero():
                 return maxordp
-            if k <= minusmaxordp // ratio:
-                return minusmaxordp
-            return (k*e) // x.parent().absolute_e()
-        return k
+            k = x.valuation()
+        else:
+            k = (<pAdicGenericElement>x).valuation_c()
+        if k == maxordp or k == minusmaxordp:
+            return k
+        return _scaled_order(k, x, prime_pow)
     elif isinstance(x, pari_gen):
         pari_tmp = (<pari_gen>x).g
         if typ(pari_tmp) == t_PADIC:
@@ -190,8 +250,7 @@ cdef long get_preccap(x, PowComputer_class prime_pow) except? -10000:
     - a long, giving the absolute precision modulo which the input is
       defined.  If the input is exact, returns ``maxordp``
     """
-    cdef long k, shift, e = prime_pow.e
-    cdef Integer prec
+    cdef long k, shift, curterm, e = prime_pow.e
     cdef GEN pari_tmp
     if isinstance(x, (int, Integer, Rational)):
         return maxordp
@@ -202,10 +261,10 @@ cdef long get_preccap(x, PowComputer_class prime_pow) except? -10000:
             if isinstance(a, (list, tuple)):
                 for b in a:
                     curterm = get_preccap(b, prime_pow)
-                    k = min(k, curterm + shift)
+                    k = min(k, _shifted_order(curterm, shift))
             else:
                 curterm = get_preccap(a, prime_pow)
-                k = min(k, curterm + shift)
+                k = min(k, _shifted_order(curterm, shift))
             if e != 1:
                 shift += 1
         # We don't want to multiply by e again.
@@ -213,13 +272,10 @@ cdef long get_preccap(x, PowComputer_class prime_pow) except? -10000:
     elif isinstance(x, pAdicGenericElement):
         if (<pAdicGenericElement>x)._is_exact_zero():
             return maxordp
-        prec = <Integer>x.precision_absolute()
+        prec = x.precision_absolute()
         if prec is infinity:
             return maxordp
-        k = mpz_get_si(prec.value)
-        if not (<pAdicGenericElement>x)._is_base_elt(prime_pow.prime):
-            # since x lives in a subfield, the ramification index of x's parent will divide e.
-            return (k * e) // x.parent().absolute_e()
+        return _scaled_order(prec, x, prime_pow)
     elif isinstance(x, pari_gen):
         pari_tmp = (<pari_gen>x).g
         # since get_ordp has been called typ(x.g) == t_PADIC
@@ -242,20 +298,45 @@ cdef long comb_prec(iprec, long prec) except? -10000:
       integer
 
     - ``prec`` -- a long
+
+    TESTS:
+
+    A finite request must not be interpreted as infinite precision.
+    A smaller bound supplied by the input can still be used::
+
+        sage: from struct import calcsize
+        sage: M = 2^(8 * calcsize('l') - 2) - 1
+        sage: K.<a> = Qq(4)
+        sage: K(0, M).precision_absolute()
+        Traceback (most recent call last):
+        ...
+        OverflowError: precision overflow
+        sage: K([0], absprec=int(-M)).valuation()
+        Traceback (most recent call last):
+        ...
+        OverflowError: precision overflow
+        sage: K([K.base_ring()(0, 3)], absprec=M)
+        O(2^3)
     """
     if iprec is infinity:
         return prec
+    cdef long result
     cdef Integer intprec
     if isinstance(iprec, Integer):
         intprec = <Integer>iprec
         if mpz_cmp_si(intprec.value, prec) >= 0:
-            return prec
-        if mpz_fits_slong_p(intprec.value) == 0:
+            result = prec
+        elif mpz_fits_slong_p(intprec.value) == 0:
             raise OverflowError("precision overflow")
-        return mpz_get_si(intprec.value)
-    if isinstance(iprec, int):
-        return min(PyLong_AsLong(iprec), prec)
-    return comb_prec(Integer(iprec), prec)
+        else:
+            result = mpz_get_si(intprec.value)
+    elif isinstance(iprec, int):
+        result = min(PyLong_AsLong(iprec), prec)
+    else:
+        return comb_prec(Integer(iprec), prec)
+    if result <= minusmaxordp or result >= maxordp:
+        raise OverflowError("precision overflow")
+    return result
 
 cdef int _process_args_and_kwds(long *aprec, long *rprec, args, kwds, bint absolute, PowComputer_class prime_pow) except -1:
     """
