@@ -84,7 +84,35 @@ def _meataxe_extension(R):
         True
     """
     from sage.rings.finite_rings.finite_field_givaro import FiniteField_givaro
-    return isinstance(R, FiniteField_givaro) and R.is_conway()
+    return isinstance(R, FiniteField_givaro) and not R.is_prime_field() and R.is_conway()
+
+
+def _check_meataxe_base_ring(R):
+    """
+    Check that the MeatAxe converters support the representation of `R`.
+
+    The prime field converter constructs elements of type
+    :class:`~sage.rings.finite_rings.integer_mod.IntegerMod_int`.
+    A polynomial quotient can be a field of the right order without
+    supporting either converter.
+
+    TESTS::
+
+        sage: from sage.matrix.matrix_space import _check_meataxe_base_ring
+        sage: _check_meataxe_base_ring(Zmod(3))
+        sage: P.<t> = GF(3)[]
+        sage: _check_meataxe_base_ring(P.quotient(t^2 + t + 2, 'b'))
+        Traceback (most recent call last):
+        ...
+        ValueError: MeatAxe requires a prime field with modular integers or a Givaro extension defined by a Conway polynomial
+    """
+    if not R.is_field() or not R.is_finite() or R.order() >= 256:
+        raise ValueError("'meataxe' matrix can only deal with finite fields of order < 256")
+    if isinstance(R, sage.rings.abc.IntegerModRing) and R.is_prime_field():
+        return
+    if not _meataxe_extension(R):
+        raise ValueError("MeatAxe requires a prime field with modular integers "
+                         "or a Givaro extension defined by a Conway polynomial")
 
 
 def get_matrix_class(R, nrows, ncols, sparse, implementation):
@@ -237,15 +265,30 @@ def get_matrix_class(R, nrows, ncols, sparse, implementation):
         sage: get_matrix_class(K, 1, 1, False, 'meataxe')             # optional - meataxe
         Traceback (most recent call last):
         ...
-        ValueError: MeatAxe requires a Givaro extension defined by a Conway polynomial
+        ValueError: MeatAxe requires a prime field with modular integers or a Givaro extension defined by a Conway polynomial
+
+    A subclass uses the same converter as its parent::
+
+        sage: # optional - meataxe
+        sage: from sage.matrix.matrix_gfpn_dense import Matrix_gfpn_dense
+        sage: class CustomMatrix(Matrix_gfpn_dense):
+        ....:     pass
+        sage: get_matrix_class(GF(5), 1, 1, False, CustomMatrix) is CustomMatrix
+        True
+        sage: get_matrix_class(GF(9, 'a', modulus=[2, 1, 1]), 1, 1, False, CustomMatrix)
+        Traceback (most recent call last):
+        ...
+        ValueError: MeatAxe requires a prime field with modular integers or a Givaro extension defined by a Conway polynomial
     """
     if isinstance(implementation, type):
         # A caller may also supply the class directly. Avoid importing an
         # optional backend just to compare with unrelated matrix classes.
         module = sys.modules.get('sage.matrix.matrix_gfpn_dense')
-        if implementation is not getattr(module, 'Matrix_gfpn_dense', None):
-            return implementation
-        implementation = 'meataxe'
+        if issubclass(implementation, getattr(module, 'Matrix_gfpn_dense', ())):
+            if sparse:
+                raise ValueError("cannot choose an implementation for sparse matrices")
+            _check_meataxe_base_ring(R)
+        return implementation
 
     if not sparse:
         if implementation is None:
@@ -445,12 +488,9 @@ def get_matrix_class(R, nrows, ncols, sparse, implementation):
             raise ValueError("'m4ri' matrices are only available for fields of characteristic 2 and order <= 65536")
 
         if implementation == 'meataxe':
-            if R.is_field() and R.order() < 256:
-                if isinstance(R, FiniteField) and not R.is_prime_field() and not _meataxe_extension(R):
-                    raise ValueError("MeatAxe requires a Givaro extension defined by a Conway polynomial")
-                from . import matrix_gfpn_dense
-                return matrix_gfpn_dense.Matrix_gfpn_dense
-            raise ValueError("'meataxe' matrix can only deal with finite fields of order < 256")
+            _check_meataxe_base_ring(R)
+            from . import matrix_gfpn_dense
+            return matrix_gfpn_dense.Matrix_gfpn_dense
 
         if implementation == 'numpy':
             if R is sage.rings.real_double.RDF:
@@ -571,7 +611,9 @@ class MatrixSpace(UniqueRepresentation, Parent):
 
       - ``'flint'`` -- for integers and rationals
 
-      - ``'meataxe'`` -- finite fields using the optional package :ref:`spkg_meataxe`
+      - ``'meataxe'`` -- fields of order below 256 using :ref:`spkg_meataxe`.
+        Use a prime field with modular integers or a Givaro extension
+        defined by a Conway polynomial.
 
       - ``'m4ri'`` -- for characteristic 2 using the :ref:`spkg_m4ri` library
 
@@ -915,7 +957,7 @@ class MatrixSpace(UniqueRepresentation, Parent):
 
            - ``'flint'`` -- for integers and rationals
 
-           - ``'meataxe'`` -- finite fields, needs to install the optional package meataxe
+           - ``'meataxe'`` -- see :class:`MatrixSpace` for the supported finite fields
 
            - ``m4ri`` -- for characteristic 2 using M4RI library
 

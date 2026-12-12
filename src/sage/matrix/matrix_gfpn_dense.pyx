@@ -9,9 +9,25 @@ improved by an implementation of the Winograd-Strassen multiplication
 algorithm. It provides matrices over the finite field `\mathbb F_q`,
 where `q\le 255`.
 
-By default, it is only used when `q` is odd and not prime, because other
-matrix implementations in SageMath perform better for prime fields or in
-characteristic two.
+By default, it is only used for Givaro extensions of odd characteristic
+defined by a Conway polynomial. MeatAxe interprets the base-`p` digits of
+an entry in this polynomial basis. Other defining polynomials can give
+incorrect products even when the entries round-trip correctly.
+
+An explicit request also supports prime fields represented by modular
+integers and Givaro extensions in characteristic two with a Conway
+polynomial.
+
+.. WARNING::
+
+    Old MeatAxe matrices and matrix spaces over incompatible fields can no
+    longer be loaded directly. Using the original version of Sage, export
+    ``(M.base_ring(), M.dimensions(), M.list(), M.is_immutable())`` for a
+    matrix ``M``. Given the resulting ``(K, dims, entries, frozen)``, rebuild
+    with ``M = matrix(K, *dims, entries, implementation='generic')`` and
+    call ``M.set_immutable()`` if ``frozen`` is true. Rebuild a space from
+    its base ring and dimensions. Recompute any results of earlier
+    arithmetic from the original inputs.
 
 .. NOTE::
 
@@ -47,7 +63,7 @@ from sage.cpython.string import FS_ENCODING
 from sage.rings.integer import Integer
 from sage.rings.finite_rings.finite_field_constructor import GF
 from sage.rings.finite_rings.integer_mod import IntegerMod_int
-from sage.matrix.matrix_space import MatrixSpace
+from sage.matrix.matrix_space import MatrixSpace, _check_meataxe_base_ring
 from sage.misc.randstate import current_randstate
 from sage.misc.randstate cimport randstate
 from sage.structure.element cimport Element, Matrix
@@ -366,7 +382,8 @@ cdef class Matrix_gfpn_dense(Matrix_dense):
 
         INPUT:
 
-        - ``parent`` -- a matrix space over ``GF(q)`` with `q < 255`
+        - ``parent`` -- a matrix space over a supported field (see the module
+          documentation)
 
         - ``entries`` -- see :func:`matrix`
 
@@ -420,8 +437,17 @@ cdef class Matrix_gfpn_dense(Matrix_dense):
             Basis matrix:
             [1 0]
             [0 1]
+
+        Calling the class directly bypasses matrix class selection::
+
+            sage: K = GF(9, 'a', modulus=[2, 1, 1])
+            sage: Matrix_gfpn_dense(MatrixSpace(K, 1), [K.gen()])
+            Traceback (most recent call last):
+            ...
+            ValueError: MeatAxe requires a prime field with modular integers or a Givaro extension defined by a Conway polynomial
         """
         ma = MatrixArgs_init(parent, entries)
+        _check_meataxe_base_ring(ma.base)
         cdef long fl = ma.base.order()
         cdef long nr = ma.nrows
         cdef long nc = ma.ncols
@@ -2054,6 +2080,15 @@ def mtx_unpickle(f, int nr, int nc, data, bint m):
         ValueError: Inconsistent dimensions in this matrix pickle
         sage: mtx_unpickle(MatrixSpace(GF(19),0,5), 0, 5, b'', True)
         []
+
+    The space in a pickle may use another matrix implementation::
+
+        sage: K = GF(9, 'a', modulus=[2, 1, 1])
+        sage: MS = MatrixSpace(K, 1, implementation='generic')
+        sage: mtx_unpickle(MS, 1, 1, b'\x00', True)
+        Traceback (most recent call last):
+        ...
+        ValueError: MeatAxe requires a prime field with modular integers or a Givaro extension defined by a Conway polynomial
     """
     # The expected input type is bytes. However, Python-2 legacy pickles do
     # not distinguish between str and bytes. If such pickle is unpickled
@@ -2070,6 +2105,7 @@ def mtx_unpickle(f, int nr, int nc, data, bint m):
         MS = f
         if MS.nrows() != nr or MS.ncols() != nc:
             raise ValueError("Inconsistent dimensions in this matrix pickle")
+        _check_meataxe_base_ring(MS.base_ring())
         f = MS.base_ring().order()
 
     OUT = <Matrix_gfpn_dense>Matrix_gfpn_dense.__new__(Matrix_gfpn_dense, MS)
