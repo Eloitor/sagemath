@@ -173,6 +173,17 @@ cdef class pAdicTemplateElement(pAdicGenericElement):
             Traceback (most recent call last):
             ...
             ValueError: negative valuation
+
+        A capped-absolute representative may retain a nonzero polynomial
+        after its last significant digit has been discarded::
+
+            sage: R = Zp(2, 12, type='capped-abs')
+            sage: S.<s> = R.extension(polygen(R)^2 - 2)
+            sage: z = s.add_bigoh(1)
+            sage: z == S(0, 1)
+            True
+            sage: B(z), B(S(0, 1))
+            (O(2), O(2))
         """
         self.prime_pow = <PowComputer_?>parent.prime_pow
         pAdicGenericElement.__init__(self, parent)
@@ -191,7 +202,7 @@ cdef class pAdicTemplateElement(pAdicGenericElement):
             if self.prime_pow.prime != x.parent().prime():
                 raise TypeError("no conversion between padics when prime numbers differ")
             if not ((<pAdicGenericElement>x)._is_base_elt(self.prime_pow.prime) or x.parent() is self.parent()):
-                if self.prime_pow.deg == 1 and x.is_zero():
+                if self.prime_pow.deg == 1 and (<pAdicGenericElement>x)._is_zero_rep():
                     # The zero polynomial can lose the precision of its constant term.
                     # A ground element of order k has order e*k upstairs.
                     prec = x.precision_absolute()
