@@ -236,11 +236,11 @@ class UnramifiedExtensionFieldCappedRelative(UnramifiedExtensionGeneric, pAdicCa
             sage: for model in ('capped-rel', 'capped-abs'):                            # needs sage.libs.ntl
             ....:     A = Zq(4, 8, type=model, names='u', implementation='NTL')
             ....:     K = A.fraction_field()
-            ....:     a = A.gen().add_bigoh(3)
+            ....:     a = (1 + A.gen()).add_bigoh(3)
             ....:     assert K.coerce(a).precision_absolute() == 3
             ....:     assert K(a, 2).precision_absolute() == 2
-            ....:     assert K.coerce(a) == K.gen()
-            ....:     assert K.one() * a == K.gen()
+            ....:     assert K.coerce(a) == 1 + K.gen()
+            ....:     assert K.one() * a == 1 + K.gen()
         """
         if self._implementation == 'NTL':
             return super()._coerce_map_from_(R)
