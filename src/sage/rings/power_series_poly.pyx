@@ -710,7 +710,26 @@ cdef class PowerSeries_poly(PowerSeries):
             Traceback (most recent call last):
             ...
             ValueError: must be an integral domain
+
+        At precision zero a series compares equal to both zero and one.
+        It may have positive valuation and cannot be inverted::
+
+            sage: S.<t> = QQ[[]]
+            sage: ~O(t^0)
+            Traceback (most recent call last):
+            ...
+            ZeroDivisionError: cannot invert a series indistinguishable from zero
+            sage: O(t^3)^(-2)
+            Traceback (most recent call last):
+            ...
+            ZeroDivisionError: cannot invert a series indistinguishable from zero
+            sage: ~PowerSeriesRing(Zmod(1), 'x').zero()
+            0
         """
+        if self.is_zero():
+            if self.base_ring().is_zero():
+                return self
+            raise ZeroDivisionError("cannot invert a series indistinguishable from zero")
         if self.is_one():
             return self
         prec = self.prec()

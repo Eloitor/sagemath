@@ -1120,6 +1120,13 @@ cdef class PowerSeries(AlgebraElement):
             Traceback (most recent call last):
             ...
             ValueError: exponent must be a rational number or power series
+
+        A negative fractional exponent also requires inversion::
+
+            sage: O(x^0)^(-1/2)
+            Traceback (most recent call last):
+            ...
+            ZeroDivisionError: cannot invert a series indistinguishable from zero
         """
         try:
             right = QQ.coerce(r)
@@ -1134,6 +1141,10 @@ cdef class PowerSeries(AlgebraElement):
             return super().__pow__(right, dummy)
 
         if self.is_zero():
+            if right < 0:
+                if self.base_ring().is_zero():
+                    return self
+                raise ZeroDivisionError("cannot invert a series indistinguishable from zero")
             return self.parent()(0).O((self.prec()*right).floor())
 
         d = right.denominator()

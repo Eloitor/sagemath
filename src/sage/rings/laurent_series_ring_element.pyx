@@ -1004,6 +1004,25 @@ cdef class LaurentSeries(AlgebraElement):
             sage: h = x^2 + 2*x^4 + x^6
             sage: h^(1/2)
             x + x^3
+
+        The valuation of a lift of ``O(x^4)`` can be arbitrarily large,
+        so its inverse has no lower bound on its valuation::
+
+            sage: O(x^4)^(-2)
+            Traceback (most recent call last):
+            ...
+            ZeroDivisionError: cannot invert a series indistinguishable from zero
+            sage: O(x^4)^(-1/2)
+            Traceback (most recent call last):
+            ...
+            ZeroDivisionError: cannot invert a series indistinguishable from zero
+            sage: (x^4 + O(x^6))^(-2)
+            x^-8 + O(x^-6)
+
+        In the zero ring the only element is a unit::
+
+            sage: LaurentSeriesRing(Zmod(1), 'x').zero()^(-2)
+            0
         """
         cdef LaurentSeries self = _self
 
@@ -1011,6 +1030,11 @@ cdef class LaurentSeries(AlgebraElement):
             right = QQ.coerce(r)
         except TypeError:
             raise ValueError("exponent must be a rational number")
+
+        if right < 0 and self.is_zero():
+            if self.base_ring().is_zero():
+                return self
+            raise ZeroDivisionError("cannot invert a series indistinguishable from zero")
 
         if right.denominator() == 1:
             right = right.numerator()
