@@ -346,6 +346,24 @@ class RelativeFromRelative(NumberFieldStructure):
               To:   Number Field in b with defining polynomial x^2 - 2*a*x + 3 over its base field
               Defn: a |--> a
                     i |--> -b + a)
+
+        For a tower, the maps must also agree on generators below the
+        immediate base. In particular the norm of a scalar is its fourth
+        power in this example::
+
+            sage: F.<u> = QuadraticField(2)
+            sage: B.<v> = F.extension(polygen(F)^2 - 11)
+            sage: C.<w> = B.extension(polygen(B)^2 - 13)
+            sage: D = C.relativize(C(u), ('s', 'r'))
+            sage: back, forth = D.structure()
+            sage: all(back(forth(x)) == x for x in C.gens())
+            True
+            sage: all(forth(back(x)) == x for x in D.gens())
+            True
+            sage: forth(C(u)) == D.gen(1)
+            True
+            sage: C(1 + u).norm(F) == (1 + u)^4
+            True
         """
         # other and field_ are relative number fields which are isomorphic via
         # an absolute number field abs.
@@ -363,17 +381,12 @@ class RelativeFromRelative(NumberFieldStructure):
         h = lambda x: field._element_constructor_(x.list())
         h_ = lambda x: field_._element_constructor_(x.list())
 
-        # First, we construct the isomorphism from other to field by embedding
-        # other.base_field() into field.
-        gf = g*f
-        base = other.base_field()
-        base_to_field = base.Hom(field)([h(gf(other.gen(1)))])
-        other_to_field = other.Hom(field)([h(gf(other.gen()))], base_map=base_to_field)
+        # Use the absolute generator in each direction. Specifying just
+        # gen(1) on a relative base leaves the lower embeddings arbitrary.
+        other_to_field = other.Hom(field)(abs.hom([h(g(abs.gen()))], field))
 
-        # And its inverse, essentially the same construction:
-        f_g_ = f_*g_
-        base = field.base_field()
-        base_to_other = base.Hom(other)([f_g_(h_(field.gen(1)))])
-        field_to_other = field.Hom(other)([f_g_(h_(field.gen()))], base_map=base_to_other)
+        field_abs = field.absolute_field('a')
+        x = field_abs.structure()[0](field_abs.gen())
+        field_to_other = field.Hom(other)(field_abs.hom([f_(g_(h_(x)))], other))
 
         return field_to_other, other_to_field
