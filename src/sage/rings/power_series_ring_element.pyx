@@ -1714,6 +1714,14 @@ cdef class PowerSeries(AlgebraElement):
             ...
             ValueError: unable to take the square root of 1/2
 
+        In characteristic two, the error term must also be rooted::
+
+            sage: A.<u> = PowerSeriesRing(GF(2))
+            sage: (1 + O(u^5)).sqrt()
+            1 + O(u^3)
+            sage: (1 + O(u^5)).square_root()
+            1 + O(u^3)
+
         Check :issue:`30655`::
 
             sage: t = polygen(QQ, 't')
@@ -1749,7 +1757,12 @@ cdef class PowerSeries(AlgebraElement):
             formal_sqrt = True
         if self.degree() == 0:
             if not formal_sqrt:
-                a = self.parent()([s], self.prec())
+                limit = self.prec()
+                if limit is not infinity and self.base_ring().characteristic() == 2:
+                    limit = (limit + 1) // 2
+                    if prec is not None:
+                        limit = min(limit, prec)
+                a = self.parent()([s], limit)
                 if all:
                     return [a, -a]
                 return a
@@ -1920,6 +1933,20 @@ cdef class PowerSeries(AlgebraElement):
 
             sage: (x^5+x^6+O(x^7)).nth_root(5)
             x + 1/5*x^2 + O(x^3)
+
+        In characteristic `p`, taking a `p`-th root divides the relative
+        cutoff by `p`, rounding up. The full `p`-part of the exponent
+        matters, even when the series has nonzero valuation::
+
+            sage: S.<t> = PowerSeriesRing(GF(3))
+            sage: (1 + O(t^3)).nth_root(3)
+            1 + O(t)
+            sage: (1 + t^9 + O(t^10)).nth_root(9)
+            1 + t + O(t^2)
+            sage: (t^6 + O(t^11)).nth_root(6)
+            t + O(t^3)
+            sage: (t^6 + O(t^11)).nth_root(6, prec=2)
+            t + O(t^2)
         """
 
         val = self.valuation()
@@ -1932,7 +1959,14 @@ cdef class PowerSeries(AlgebraElement):
         if val is not infinity and val % n != 0:
             raise ValueError("power series valuation is not a multiple of %s" % n)
 
-        maxprec = (val // n) + self.precision_relative()
+        relative = self.precision_relative()
+        if relative is not infinity:
+            p = self.base_ring().characteristic()
+            if p and n > 0 and n % p == 0 and self.base_ring().is_integral_domain():
+                # Frobenius sends a term of degree i to degree p*i.
+                q = p ** Integer(n).valuation(p)
+                relative = (relative + q - 1) // q
+        maxprec = (val // n) + relative
 
         if prec is None:
             prec = maxprec
