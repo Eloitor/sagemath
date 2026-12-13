@@ -994,45 +994,49 @@ class Polynomial_padic_capped_relative_dense(Polynomial_generic_cdv, Polynomial_
 
     def rescale(self, a):
         r"""
-        Return `f(a\cdot x)`.
+        Return `f(a \cdot x)` for the polynomial `f` and scalar `a`.
 
-        .. TODO::
-
-            Need to write this function for integer polynomials before
-            this works.
+        An input of negative valuation gives a polynomial over the
+        fraction field of the base ring.
 
         EXAMPLES::
 
-            sage: K = Zp(13, 5)
+            sage: K = Zp(3, 10)
             sage: R.<t> = K[]
-            sage: f = t^3 + K(13, 3) * t
-            sage: f.rescale(2)  # not implemented
+            sage: f = 1 + t + t^2
+            sage: f.rescale(3)
+            (3^2 + O(3^12))*t^2 + (3 + O(3^11))*t + 1 + O(3^10)
+            sage: f.rescale(1/3).base_ring() is K.fraction_field()
+            True
+
+        A zero approximation still gives a known constant coefficient.
+        The uncertainty at degree `i > 0` depends on `i`::
+
+            sage: f.rescale(K(0, 3)).list()
+            [1 + O(3^10), O(3^3), O(3^6)]
+            sage: f.rescale(0).list()
+            [1 + O(3^10)]
+            sage: R.zero().rescale(2).is_zero()
+            True
         """
-        negval = False
+        R = self.parent()
+        K = R.base_ring()
         try:
-            a = self.base_ring()(a)
-        except ValueError as msg:
-            if msg == "element has negative valuation.":
-                negval = True
-            else:
-                raise ValueError(msg)
-        if negval:
-            return self.parent().base_extend(self.base_ring().fraction_field())(self).rescale(a)
-        if self.base_ring().is_field() and a.valuation() < 0:
-            D = self.prec_degree()
-            return a**D * self.reverse(D).rescale(~a).reverse(D)
-        aval = a.valuation()
-        arprec = a.precision_relative()
-        if self._valaddeds is None:
-            self._comp_valaddeds()
-        valadded = [self._valaddeds[i] + aval * i for i in range(len(self._valaddeds))]
-        relprec = [infinity if (self._relprecs[i] is infinity) else (min(self._relprecs[i] - self._valaddeds[i], arprec) + aval * i + self._valaddeds[i]) for i in range(len(self._relprecs))]
-        relprec[0] = self._relprecs[0]
-        if a == 0:
-            zzpoly = self._poly.parent()(0)
-        else:
-            zzpoly = self._poly.rescale(Integer(a))
-        return Polynomial_padic_capped_relative_dense(self.parent(), (zzpoly, self._valbase, relprec, False, valadded, None), construct=True)
+            a = K(a)
+        except ValueError:
+            if K.is_field():
+                raise
+            a = K.fraction_field()(a)
+            if a.valuation() >= 0:
+                raise
+            R = R.change_ring(a.parent())
+
+        coeffs = self.list()
+        if a._is_exact_zero():
+            return R(coeffs[:1])
+        # Preserve the precision of every coefficient, including leading
+        # zeros of finite precision. The constant term is independent of a.
+        return R([c * a**i if i else c for i, c in enumerate(coeffs)])
 
     def quo_rem(self, right, secure=False):
         """
