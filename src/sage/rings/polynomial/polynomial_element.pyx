@@ -720,6 +720,23 @@ cdef class Polynomial(CommutativePolynomial):
             sage: g(u*v^2)
             u^10000*v^20000 + 1
 
+        Inexact zeros affect evaluation, even beyond the apparent
+        degree or inside a gap in a compiled polynomial::
+
+            sage: # needs sage.rings.padics
+            sage: K = Qp(3, 12)
+            sage: R.<t> = K[]
+            sage: z = K.zero().add_bigoh(2)
+            sage: R([1, z])(3)
+            1 + O(3^3)
+            sage: R([z])(0)
+            O(3^2)
+            sage: f = R([1, z, 0, 0, 1])
+            sage: f(3), f(9)
+            (1 + O(3^3), 1 + O(3^4))
+            sage: R([z, 0, 0, 0, 1])(3)
+            O(3^2)
+
         AUTHORS:
 
         -  David Joyner (2005-04-10)
@@ -746,7 +763,12 @@ cdef class Polynomial(CommutativePolynomial):
         cdef list cs
         cdef dict coeff_sparse, coeff_dict
 
-        deg = self.degree()
+        # A dense p-adic polynomial may store inexact zeros above
+        # degree(). Its list includes them and can omit exact zeros.
+        if isinstance(self._parent._base, pAdicGeneric) and hasattr(self, 'prec_degree'):
+            deg = len(self.list(copy=False)) - 1
+        else:
+            deg = self.degree()
         if deg < 0:
             top = self._parent._base.one()
             cst = self._parent._base.zero()
@@ -858,7 +880,7 @@ cdef class Polynomial(CommutativePolynomial):
                 a = aa
                 R = S
 
-        d = pol.degree()
+        d = deg if pol is self else pol.degree()
 
         if d <= 0 or (isinstance(a, Element) and R.is_exact() and a.is_zero()):
             return cst # with the right parent thanks to the above coercion
