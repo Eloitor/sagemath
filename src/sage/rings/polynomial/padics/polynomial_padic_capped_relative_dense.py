@@ -386,6 +386,18 @@ class Polynomial_padic_capped_relative_dense(Polynomial_generic_cdv, Polynomial_
             Traceback (most recent call last):
             ...
             IndexError: polynomial slicing with a step is not defined
+
+        Building the coefficient cache omits trailing exact zeros.
+        This must not change lookup, powers or truncated products::
+
+            sage: f = R([1, 0]) + 1
+            sage: f[1], len(f.list()), f[1], f^0
+            (0, 1, 0, 1 + O(13^7))
+            sage: f.multiplication_trunc(f, 3).list()
+            [4 + O(13^7)]
+            sage: g = R([1, K.zero().add_bigoh(3), 0]) + 1
+            sage: len(g.list()), g[2], (g^2)[2], g.power_trunc(2, 3)[2]
+            (2, 0, O(13^6), O(13^6))
         """
         d = len(self._relprecs)  # = degree + 1
         if isinstance(n, slice):
@@ -407,6 +419,10 @@ class Polynomial_padic_capped_relative_dense(Polynomial_generic_cdv, Polynomial_
         if n < 0 or n >= d:
             return self.base_ring().zero()
         if self._list is not None:
+            # _comp_list removes exact zero padding without shortening
+            # _relprecs, which still determines d.
+            if n >= len(self._list):
+                return self.base_ring().zero()
             return self._list[n]
         return self.base_ring()(self.base_ring().prime_pow(self._valbase)
             * self._poly[n], absprec=self._valbase + self._relprecs[n])
