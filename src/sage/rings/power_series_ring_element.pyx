@@ -181,6 +181,92 @@ cdef _valuation_for_product(PowerSeries f):
     return v
 
 
+cdef bint _dense_padic(PowerSeries f) except -1:
+    R = f.base_ring()
+    if not hasattr(R, 'precision_cap') or f.parent().is_sparse():
+        return False
+    from sage.rings.padics.padic_generic import pAdicGeneric
+    return (isinstance(R, pAdicGeneric)
+            and (R.is_capped_relative() or R.is_capped_absolute()))
+
+
+cdef void _check_square_cap(PowerSeries f) except *:
+    # In a capped absolute ring even omitted terms are known only
+    # modulo the cap. A shift or division by a nonunit can expose them.
+    if f.prec() == 0 or not _dense_padic(f):
+        return
+    R = f.base_ring()
+    if R.is_capped_absolute() and (f.valuation() > 0
+            or (f.prec() > 1 and (R.prime() == 2 or f[0].valuation() > 0))):
+        from sage.rings.padics.precision_error import PrecisionError
+        raise PrecisionError("a coefficient at the cap may affect the square root")
+
+
+cdef _zero_tail(PowerSeries f, s, prec, width, k):
+    # For A of degree at most width with zero constant, the coefficient
+    # of t^n in A^j vanishes unless j <= n <= width*j. Track the minimum
+    # valuation of binomial(1/2,j) times the j-th power of the input
+    # radius in this moving interval. The bound is exact for width 1.
+    from collections import deque
+    R = f.base_ring()
+    p = R.prime()
+    e = R.absolute_ramification_index()
+    bounds = deque()
+    coeffs = [s]
+    v = Integer(0)
+    for n in range(1, prec):
+        v += k + e * (Integer(2*n - 3).valuation(p) - Integer(2*n).valuation(p))
+        while bounds and bounds[0][0] * width < n:
+            bounds.popleft()
+        while bounds and bounds[-1][1] >= v:
+            bounds.pop()
+        bounds.append((n, v))
+        coeffs.append(R.zero().add_bigoh(bounds[0][1]))
+    return f.parent()(coeffs, prec=prec)
+
+
+cdef _square_series(PowerSeries f, s, prec):
+    # The constant root s is fixed. Compute the next coefficient
+    # from 2*s*b[j] = f[j] - sum(b[i]*b[j-i], 0 < i < j).
+    # Inexact equality to a polynomial cannot certify the unknown tail.
+    R = f.base_ring()
+    if f.degree() == 0 and not any(
+            x.precision_absolute() < R.zero().precision_absolute()
+            for x in f.polynomial().list(copy=False)[1:]):
+        return f.parent()([s], f.prec())
+    if not R.is_field() and (R.prime() == 2 or s.valuation() > 0):
+        from sage.rings.padics.precision_error import PrecisionError
+        raise PrecisionError("the derivative of the square is not a unit")
+    if prec is None or prec is infinity:
+        prec = f.parent().default_prec()
+    if f.degree() == 0 and not s.valuation():
+        tail = f.polynomial().list(copy=False)[1:]
+        k = tail[0].precision_absolute()
+        if k is not infinity and all(x.precision_absolute() == k for x in tail):
+            return _zero_tail(f, s, prec, len(tail), k)
+    inv = (s + s).inverse_of_unit()
+    coeffs = [s]
+    for j in range(1, prec):
+        a = f[j]
+        for i in range(1, j):
+            a -= coeffs[i] * coeffs[j-i]
+        coeffs.append(a * inv)
+    return f.parent()(coeffs, prec=prec)
+
+
+cdef _shifted_square(PowerSeries u, s, shift, limit):
+    # For f = t^(2*shift) u, limit is absolute in the root variable.
+    # Use the full coefficient list. Polynomial shifts can discard
+    # trailing terms that are only zero to finite precision.
+    if limit <= shift:
+        return u.parent()([], prec=limit)
+    length = u.parent().default_prec() if limit is infinity else limit - shift
+    root = _square_series(u, s, length)
+    if shift:
+        root = u.parent()([0] * shift + root.list(), prec=root.prec() + shift)
+    return root.add_bigoh(limit)
+
+
 cdef void _check_zero_root(PowerSeries f) except *:
     # Called only on series indistinguishable from zero. Even a zero
     # at the absolute cap can have a square root visible at that cap.
@@ -188,6 +274,15 @@ cdef void _check_zero_root(PowerSeries f) except *:
         return
     poly = f.polynomial()
     if hasattr(poly, 'prec_degree') and poly.prec_degree() >= 0:
+        from sage.rings.padics.precision_error import PrecisionError
+        raise PrecisionError("a stored coefficient may change the valuation")
+
+
+cdef void _check_root_prefix(PowerSeries f) except *:
+    # Called before using the apparent valuation to shift or to decide
+    # divisibility. A stored term below it can change even the constant
+    # coefficient of the root.
+    if f.valuation() > 0 and _valuation_for_product(f) < f.valuation():
         from sage.rings.padics.precision_error import PrecisionError
         raise PrecisionError("a stored coefficient may change the valuation")
 
@@ -1760,10 +1855,19 @@ cdef class PowerSeries(AlgebraElement):
             ...
             NotImplementedError: is_square() not implemented in characteristic 2
         """
+        _check_square_cap(self)
         if self.is_zero():
             _check_zero_root(self)
             return True
+        _check_root_prefix(self)
         if self.degree() == 0:
+            R = self.base_ring()
+            if (_dense_padic(self) and not R.is_field()
+                    and (R.prime() == 2 or self[0].valuation() > 0)
+                    and any(x.precision_absolute() < R.zero().precision_absolute()
+                            for x in self.polynomial().list(copy=False)[1:])):
+                from sage.rings.padics.precision_error import PrecisionError
+                raise PrecisionError("an uncertain coefficient may affect squareness")
             return self[0].is_square()
         base = self.base_ring()
         if not base.is_integral_domain():
@@ -1809,7 +1913,11 @@ cdef class PowerSeries(AlgebraElement):
           - ``all`` -- boolean (default: ``False``); if ``True``, return all
             square roots of ``self``, instead of just one
 
-        ALGORITHM: Newton's method
+        ALGORITHM: For dense capped p-adic coefficients, remove the
+        initial power of the variable, solve the coefficient equations
+        on the chosen branch and restore half the shift. A precision
+        error may be raised when the leading term is uncertain or the
+        derivative is a nonunit over a ring. Otherwise use Newton's method
 
         .. MATH::
 
@@ -1892,6 +2000,65 @@ cdef class PowerSeries(AlgebraElement):
             sage: R.zero().sqrt(), R.zero().add_bigoh(8).sqrt()
             (0, O(t^4))
 
+        The first series allows both t^2 and (t+27)^2. The second
+        allows both 1 and (1+27*t)^2::
+
+            sage: # needs sage.rings.padics
+            sage: K = Qp(3, 10)
+            sage: T.<t> = K[[]]
+            sage: z = K.zero().add_bigoh(3)
+            sage: T([z, z, 1], prec=8).sqrt()
+            Traceback (most recent call last):
+            ...
+            PrecisionError: a stored coefficient may change the valuation
+            sage: T([z, z, 1], prec=8).nth_root(2)
+            Traceback (most recent call last):
+            ...
+            PrecisionError: a stored coefficient may change the valuation
+            sage: T([1, z, z], prec=8).sqrt()[1]
+            O(3^3)
+            sage: f = T([1, z], prec=8)
+            sage: [f.sqrt()[i].precision_absolute() for i in range(1, 4)]
+            [3, 6, 9]
+            sage: f.sqrt()[6]
+            O(3^19)
+            sage: f.nth_root(2)[2]
+            O(3^6)
+            sage: T([1, 2, 1]).sqrt(prec=6).prec()
+            6
+            sage: A = Zp(3, 10, type='capped-abs')
+            sage: P.<u> = A[[]]
+            sage: P([9], prec=4).sqrt()
+            Traceback (most recent call last):
+            ...
+            PrecisionError: a coefficient at the cap may affect the square root
+
+        Multiplication by a square monomial shifts the radii as well
+        as the visible coefficients::
+
+            sage: # needs sage.rings.padics
+            sage: T.<t> = Qp(3, 8)[[]]
+            sage: f = T([0, 0, 1, T.base_ring().zero().add_bigoh(3)], prec=8)
+            sage: f.sqrt()[5], f.square_root()[5], f.nth_root(2)[2]
+            (O(3^12), O(3^12), O(3^3))
+            sage: f.sqrt().prec(), f.nth_root(2, prec=4).prec()
+            (7, 4)
+            sage: T([0, 0, 1, 2, 1]).sqrt(prec=6).prec()
+            6
+
+        Over a domain the square roots of lifts of ``O(t^7)``, when
+        they exist, are zero through degree three. The bound is attained
+        by the lift ``t^8``. An exact zero stays exact::
+
+            sage: R.<t> = QQ[[]]
+            sage: f = O(t^7)
+            sage: f.sqrt(), f.sqrt(all=True), f.square_root(), f.nth_root(2)
+            (O(t^4), [O(t^4)], O(t^4), O(t^4))
+            sage: f.nth_root(2, prec=2)
+            O(t^2)
+            sage: R.zero().square_root(), O(t^6).square_root()
+            (0, O(t^3))
+
         Check :issue:`30655`::
 
             sage: t = polygen(QQ, 't')
@@ -1906,13 +2073,23 @@ cdef class PowerSeries(AlgebraElement):
 
         - William Stein
         """
+        _check_square_cap(self)
         if self.is_zero():
             _check_zero_root(self)
-            ans = self._parent(0).O(self.prec()/2)
+            # Over a domain, ord(g^2) >= n iff ord(g) >= ceil(n/2).
+            # The order of the tail need not be the order of its lift.
+            m = self.prec()
+            if m is infinity:
+                ans = self
+            else:
+                if m % 2 and not self.base_ring().is_integral_domain():
+                    raise NotImplementedError("odd tail over a non-integral domain")
+                ans = self._parent(0).O((m + 1) // 2)
             if all:
                 return [ans]
             return ans
 
+        _check_root_prefix(self)
         if all and not self.base_ring().is_integral_domain():
             raise NotImplementedError('all roots not implemented over a non-integral domain')
 
@@ -1926,7 +2103,18 @@ cdef class PowerSeries(AlgebraElement):
                 s = u[0].sqrt()
         except ValueError:
             formal_sqrt = True
+        if not formal_sqrt and self.valuation() % 2 == 0 and _dense_padic(self):
+            shift = self.valuation() // 2
+            limit = u.prec() + shift
+            if limit is infinity and prec is not None:
+                limit = prec
+            ans = _shifted_square(u, s, shift, limit)
+            return [ans, -ans] if all else ans
         if self.degree() == 0:
+            poly = self.polynomial()
+            if hasattr(poly, 'prec_degree') and poly.prec_degree() > 0:
+                from sage.rings.padics.precision_error import PrecisionError
+                raise PrecisionError("a stored coefficient may change the degree")
             if not formal_sqrt:
                 a = self.parent()([s], self.prec())
                 if all:
@@ -2025,6 +2213,10 @@ cdef class PowerSeries(AlgebraElement):
 
         - Robert Bradshaw
         """
+        if self.is_zero():
+            return self.sqrt()
+        _check_square_cap(self)
+        _check_root_prefix(self)
         val = self.valuation()
         if val is not infinity and val % 2 == 1:
             raise ValueError("Square root not defined for power series of odd valuation.")
@@ -2102,6 +2294,8 @@ cdef class PowerSeries(AlgebraElement):
         """
 
         val = self.valuation()
+        if n == 2:
+            _check_square_cap(self)
 
         if self.is_zero():
             if n == 1:
@@ -2109,12 +2303,23 @@ cdef class PowerSeries(AlgebraElement):
             _check_zero_root(self)
             if val is infinity:
                 return self
+            if n == 2 and self.base_ring().is_integral_domain():
+                limit = (val + 1) // 2
+                return self.parent()(0).O(limit if prec is None else min(prec, limit))
             return self.parent()(0).O(val // n)
 
+        if n != 1:
+            _check_root_prefix(self)
         if val is not infinity and val % n != 0:
             raise ValueError("power series valuation is not a multiple of %s" % n)
 
         maxprec = (val // n) + self.precision_relative()
+
+        if n == 2 and _dense_padic(self):
+            shift = val // 2
+            u = self.valuation_zero_part()
+            limit = maxprec if prec is None else min(prec, maxprec)
+            return _shifted_square(u, u[0].sqrt(extend=False), shift, limit)
 
         if prec is None:
             prec = maxprec
