@@ -1744,6 +1744,17 @@ class pAdicAutomorphicFormElement(ModuleElement):
             sage: A = X.padic_automorphic_forms(2,prec = 10,overconvergent=True)
             sage: a = A.lift(h) # indirect doctest
 
+        Scaling the cocycle by 7 must not stop iteration after one step.
+        For the first edge, summing the residue times the mass over the
+        49 residue classes gives 10 modulo 49 before scaling::
+
+            sage: b = A.lift(7*h)
+            sage: x = b._value[0].moment(1)
+            sage: x.precision_absolute() >= 3 and (x - 70).valuation() >= 3
+            True
+            sage: (x - 7*a._value[0].moment(1)).valuation() >= 3
+            True
+
         REFERENCES:
 
         For details see [Gr2006]_. Alternatively, one can look at
@@ -1763,7 +1774,11 @@ class pAdicAutomorphicFormElement(ModuleElement):
         ii = 0
         current_val = 0
         init_val = self.valuation()
-        old_val = init_val - 1
+        if init_val == Infinity:
+            return h2
+        # The successive differences below are measured relative to
+        # init_val. Start the comparison on the same scale.
+        old_val = -1
         while current_val > old_val:
             old_val = current_val
             ii += 1
