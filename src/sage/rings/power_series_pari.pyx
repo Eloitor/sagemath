@@ -80,6 +80,41 @@ from sage.structure.parent cimport Parent
 from sage.rings.infinity import infinity
 
 
+cdef PowerSeries_pari _checked_result(parent, pari_gen g, PowerSeries_pari divisor=None):
+    """
+    Check coefficients after an operation that can introduce denominators.
+
+    A rational function must be expanded to the requested cutoff first.
+    For example, 4/(2-x) is integral modulo x^2 but not modulo x^3.
+    """
+    from sage.rings.integer_ring import ZZ
+    cdef PowerSeries_pari result = construct_from_pari(parent, g)
+    R = parent.base_ring()
+    if R is ZZ:
+        # Without the flag PARI ignores denominators in a series.
+        if result.g.denominator(1) == 1:
+            return result
+    elif not R.is_exact():
+        from sage.rings.padics.padic_base_generic import pAdicBaseGeneric
+        if not (isinstance(R, pAdicBaseGeneric) and not R.is_field()
+                and (R.is_capped_relative() or R.is_capped_absolute())):
+            return result
+        if result.g.valuation(R.prime()) >= 0:
+            return result
+    else:
+        return result
+
+    # As in the polynomial implementation, division by a constant
+    # of infinite series precision can extend the coefficient ring.
+    if (divisor is not None and divisor._prec is infinity
+            and divisor.g.poldegree(parent.variable_name()) == 0):
+        from sage.rings.power_series_ring import PowerSeriesRing
+        target = PowerSeriesRing(R.fraction_field(), parent.variable_name(),
+                                 default_prec=parent.default_prec(), implementation='pari')
+        return construct_from_pari(target, result.g)
+    raise TypeError('power series has nonintegral coefficients')
+
+
 cdef PowerSeries_pari construct_from_pari(parent, pari_gen g):
     r"""
     Fast construction of power series from PARI objects of suitable
@@ -96,6 +131,17 @@ cdef PowerSeries_pari construct_from_pari(parent, pari_gen g):
         sage: R.<z> = LaurentSeriesRing(QQ, implementation='pari')
         sage: (z^-2).prec()
         +Infinity
+
+    A quotient starting at or beyond the default precision has an
+    empty prefix, also after an arithmetic operation::
+
+        sage: A = PowerSeriesRing(QQ, 's', default_prec=5, implementation='pari')
+        sage: s = A.gen()
+        sage: f = s^6 / (1 - s)
+        sage: f.prec(), bool(f), f.list(), (-f).prec()
+        (5, False, [], 5)
+        sage: (s^4 / (1 - s)).list()
+        [0, 0, 0, 0, 1]
     """
     cdef long t = typ(g.g)
     v = parent.variable_name()
@@ -103,7 +149,9 @@ cdef PowerSeries_pari construct_from_pari(parent, pari_gen g):
         prec = lg(g.g) - 2 + valp(g.g)
     elif t == t_RFRAC and pari.denominator(g) != 1:
         prec = parent.default_prec()
-        g = g.Ser(v, prec - g.valuation(v))
+        # Ser takes a relative length.  For a valuation above prec
+        # a negative length would select the PARI default instead.
+        g = g + pari(0).Ser(v, prec)
     else:
         prec = infinity
     cdef PowerSeries_pari x = PowerSeries_pari.__new__(PowerSeries_pari)
@@ -508,7 +556,7 @@ cdef class PowerSeries_pari(PowerSeries):
         h = ~self.g
         if h.valuation(self._parent.variable_name()) < 0:
             return self._parent.laurent_series_ring()(h)
-        return construct_from_pari(self._parent, h)
+        return _checked_result(self._parent, h, self)
 
     def __neg__(self):
         """
@@ -539,6 +587,9 @@ cdef class PowerSeries_pari(PowerSeries):
         h = self.g ** n
         if h.valuation(self._parent.variable_name()) < 0:
             return self._parent.laurent_series_ring()(h)
+        from sage.rings.integer import Integer
+        if isinstance(n, (int, Integer)) and n < 0:
+            return _checked_result(self._parent, h, self)
         return construct_from_pari(self._parent, h)
 
     cpdef _add_(self, right):
@@ -612,6 +663,25 @@ cdef class PowerSeries_pari(PowerSeries):
         """
         Division of power series.
 
+        Check the retained prefix. Division by an exact constant can
+        extend the base to the fraction field::
+
+            sage: A.<s> = PowerSeriesRing(ZZ, default_prec=2, implementation='pari')
+            sage: 4/(2-s)
+            2 + s + O(s^2)
+            sage: 4/(2-s+O(s^3))
+            Traceback (most recent call last):
+            ...
+            TypeError: power series has nonintegral coefficients
+            sage: (~A(2))[0], (A(2)^(-2))[0], (s/A(2))[1]
+            (1/2, 1/4, 1/2)
+            sage: (~A(2)).base_ring()
+            Rational Field
+            sage: ~(2-s)
+            Traceback (most recent call last):
+            ...
+            TypeError: power series has nonintegral coefficients
+
         TESTS::
 
             sage: R.<t> = PowerSeriesRing(GF(11), default_prec=8, implementation='pari')
@@ -627,7 +697,7 @@ cdef class PowerSeries_pari(PowerSeries):
         h = self.g / (<PowerSeries_pari>right).g
         if h.valuation(self._parent.variable_name()) < 0:
             return self._parent.laurent_series_ring()(h)
-        return construct_from_pari(self._parent, h)
+        return _checked_result(self._parent, h, right)
 
     def list(self):
         """
@@ -810,6 +880,24 @@ cdef class PowerSeries_pari(PowerSeries):
             sage: (3*w^2).integral()
             w^3
 
+        Reject nonintegral coefficients before returning the series::
+
+            sage: A.<s> = PowerSeriesRing(ZZ, implementation='pari')
+            sage: (2*s + O(s^3)).integral()
+            s^2 + O(s^4)
+            sage: s.integral()
+            Traceback (most recent call last):
+            ...
+            TypeError: power series has nonintegral coefficients
+
+            sage: B.<u> = PowerSeriesRing(Zp(3), implementation='pari')                 # needs sage.rings.padics
+            sage: (u^2 + O(u^3)).integral()                                               # needs sage.rings.padics
+            Traceback (most recent call last):
+            ...
+            TypeError: power series has nonintegral coefficients
+            sage: (3*u^2).integral()[3] == 1                                              # needs sage.rings.padics
+            True
+
         TESTS::
 
             sage: t = PowerSeriesRing(QQ, 't', implementation='pari').gen()
@@ -829,7 +917,7 @@ cdef class PowerSeries_pari(PowerSeries):
         """
         if var is None:
             var = self._parent.variable_name()
-        return construct_from_pari(self._parent, self.g.intformal(var))
+        return _checked_result(self._parent, self.g.intformal(var))
 
     def revert(self, precision=None):
         r"""
