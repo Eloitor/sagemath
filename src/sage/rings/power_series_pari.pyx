@@ -69,8 +69,9 @@ AUTHORS:
 # ****************************************************************************
 
 from cypari2.gen cimport Gen as pari_gen
+from cypari2.handle_error import PariError
 from cypari2.pari_instance cimport get_var
-from cypari2.paridecl cimport gel, typ, lg, valp, varn, t_POL, t_SER, t_RFRAC, t_VEC
+from cypari2.paridecl cimport e_INV, gel, typ, lg, valp, varn, t_POL, t_SER, t_RFRAC, t_VEC
 from sage.libs.pari import pari
 
 from sage.rings.polynomial.polynomial_element cimport Polynomial
@@ -847,9 +848,10 @@ cdef class PowerSeries_pari(PowerSeries):
 
         The method ``compositional_inverse`` is an alias of ``revert``.
 
-        ..WARNING::
+        .. WARNING::
 
-            This implementation can only handle some rings of positive characteristic.
+            Reversion over infinite rings of positive characteristic
+            can still fail if PARI needs to divide by a nonunit.
 
         EXAMPLES::
 
@@ -913,7 +915,7 @@ cdef class PowerSeries_pari(PowerSeries):
             sage: (x - x^2).revert(precision=3)
             x + x^2 + O(x^3)
 
-        We can handle some rings of positive characteristic::
+        The base ring can have positive characteristic::
 
             sage: R.<t> = PowerSeriesRing(GF(5), implementation='pari')
             sage: f = t + t^2 + t^3 + O(t^4)
@@ -922,13 +924,24 @@ cdef class PowerSeries_pari(PowerSeries):
             sage: f(g) == g(f) == t
             True
 
+        In finite rings, PARI may try to divide by a nonunit even
+        when the linear coefficient is a unit. In this case, use
+        Newton iteration to compute the reversion::
+
+            sage: R.<t> = PowerSeriesRing(GF(2), implementation='pari')
+            sage: (t + t^2 + O(t^8)).revert()
+            t + t^2 + t^4 + O(t^8)
+
             sage: k.<a> = GF(3**2)
             sage: R.<t> = PowerSeriesRing(k, implementation='pari')
             sage: f = a*t + (1-a)*t^2 + (1+a)*t^3 + O(t^4)
-            sage: f.revert()
-            Traceback (most recent call last):
-            ...
-            PariError: impossible inverse in Fl_inv: Mod(0, 3)
+            sage: g = f.revert()
+            sage: f(g), g(f)
+            (t + O(t^4), t + O(t^4))
+
+            sage: R.<t> = PowerSeriesRing(Zmod(4), implementation='pari')
+            sage: (t + t^2).revert(precision=6)
+            t + 3*t^2 + 2*t^3 + 3*t^4 + 2*t^5 + O(t^6)
 
         TESTS::
 
@@ -968,7 +981,25 @@ cdef class PowerSeries_pari(PowerSeries):
         f = self.g
         if precision < self._prec:
             f = f + pari(0).Ser(self._parent.variable_name(), max(2, precision))
-        g = PowerSeries_pari(self._parent, f.serreverse())
+        try:
+            inverse = f.serreverse()
+        except PariError as err:
+            K = self.base_ring()
+            if (err.errnum() != e_INV or precision <= 2 or self.valuation() != 1
+                    or not K.is_exact() or not K.is_finite() or not self[1].is_unit()):
+                raise
+            # Newton's correction only divides by a series with unit
+            # constant coefficient. Lift the current inverse modulo t^n
+            # to a polynomial before doubling the working precision.
+            t = f.variable()
+            derivative = f.deriv(t)
+            inverse = t / f[1]
+            n = 2
+            while n < precision:
+                n = min(2 * n, precision)
+                h = inverse.truncate() + pari(0).Ser(t, n)
+                inverse = h - (f.subst(t, h) - t) / derivative.subst(t, h)
+        g = PowerSeries_pari(self._parent, inverse)
         if precision < g.prec():
             return g.add_bigoh(precision)
         return g
