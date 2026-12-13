@@ -681,7 +681,10 @@ class PowerSeriesRing_generic(UniqueRepresentation, Parent, Nonexact):
         A coercion from ``S`` exists, if ``S`` coerces into ``self``'s base ring,
         or if ``S`` is a univariate polynomial or power series ring with the
         same variable name as self, defined over a base ring that coerces into
-        ``self``'s base ring.
+        ``self``'s base ring. The same-name rule for series is declined
+        if only their polynomial subring coerces into the base. To
+        specialize a series to a scalar in this case, the base must
+        declare a map on the series ring itself.
 
         EXAMPLES::
 
@@ -706,6 +709,30 @@ class PowerSeriesRing_generic(UniqueRepresentation, Parent, Nonexact):
             (True, False)
             sage: B(S.gen()).degree(), B(ZZ['x'].gen()).degree()
             (1, 0)
+
+        The same conflict arises with lazy series. Exact polynomials
+        and infinite series must use the same generator image::
+
+            sage: L.<x> = LazyPowerSeriesRing(ZZ)
+            sage: B.has_coerce_map_from(L)
+            False
+            sage: B(x).degree(), B(x, prec=2).degree()
+            (1, 1)
+            sage: g = B(1/(1-x), prec=4)
+            sage: (B(1-x)*g).list()
+            [1]
+
+        When the base ring accepts a lazy series, only the base ring
+        determines its truncation. An explicit precision applies to
+        the outer variable::
+
+            sage: B = PowerSeriesRing(QQ, 'x', default_prec=5)
+            sage: U = PowerSeriesRing(B, 'u', default_prec=4)
+            sage: f = 1/(1-x)
+            sage: U(f, prec=2)[0], U(f, prec=2).prec()
+            (1 + x + x^2 + x^3 + x^4 + O(x^5), 2)
+            sage: U.coerce(f)[0] == B(f)
+            True
         """
         if self.base_ring().has_coerce_map_from(S):
             return True
@@ -717,6 +744,10 @@ class PowerSeriesRing_generic(UniqueRepresentation, Parent, Nonexact):
             # also map to the outer series generator by coercion.
             if (isinstance(S, PowerSeriesRing_generic)
                     and self.base_ring().has_coerce_map_from(S._poly_ring())):
+                return False
+            if (isinstance(S, LazyPowerSeriesRing)
+                    and self.base_ring().has_coerce_map_from(
+                        PolynomialRing(S.base_ring(), S.variable_name()))):
                 return False
             return True
 
@@ -852,7 +883,8 @@ class PowerSeriesRing_generic(UniqueRepresentation, Parent, Nonexact):
         - `R` itself
 
         - Any power series ring in the same variable whose base ring
-          canonically coerces to the base ring of `R`
+          canonically coerces to the base ring of `R`, subject to the
+          generator compatibility check in :meth:`_coerce_map_from_`
 
         - Any ring that canonically coerces to the polynomial ring
           over the base ring of `R`
@@ -933,7 +965,19 @@ class PowerSeriesRing_generic(UniqueRepresentation, Parent, Nonexact):
         else:
             from sage.rings.lazy_series import LazyPowerSeries
             if isinstance(f, LazyPowerSeries):
-                if prec is infinity:
+                if self.base_ring().has_coerce_map_from(f.parent()):
+                    f = [self.base_ring().coerce(f)]
+                elif f.parent().ngens() == 1:
+                    # Use coefficients for both finite and infinite streams.
+                    # Passing a polynomial can change the generator image.
+                    if prec is infinity:
+                        try:
+                            f = f.polynomial().list()
+                        except ValueError:
+                            prec = self.default_prec()
+                    if prec is not infinity:
+                        f = f[0:prec]
+                elif prec is infinity:
                     try:
                         f = f.polynomial()
                     except ValueError:
