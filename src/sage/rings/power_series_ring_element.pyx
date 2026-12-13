@@ -1527,9 +1527,13 @@ cdef class PowerSeries(AlgebraElement):
         there is an element `y` in ``self.parent()``
         such that `y^2` equals ``self``.
 
-        Apart from zero and constant series, this is only implemented when
-        the base ring is an integral domain of characteristic different
-        from `2`. Otherwise, a :exc:`NotImplementedError` is raised.
+        Apart from zero and constant series, the base must be an
+        integral domain. In characteristic two it must be a finite
+        field. Otherwise, a :exc:`NotImplementedError` is raised.
+
+        Over a finite field of characteristic two, the known prefix
+        admits a square lift precisely when every known coefficient
+        at an odd exponent vanishes.
 
         ALGORITHM: Over a field of characteristic different from `2`, this
         is true whenever the power series has even valuation and the
@@ -1593,13 +1597,16 @@ cdef class PowerSeries(AlgebraElement):
             sage: (4 + O(x^5)).is_square()
             True
 
-        The field criterion does not apply in characteristic `2`::
+        Over a finite field of characteristic two every coefficient
+        has a square root, but every known odd coefficient must vanish::
 
             sage: R.<x> = PowerSeriesRing(GF(2))
             sage: (1 + x).is_square()
-            Traceback (most recent call last):
-            ...
-            NotImplementedError: is_square() not implemented in characteristic 2
+            False
+            sage: (1 + x^2 + x^5).is_square()
+            False
+            sage: (1 + x^2 + O(x^5)).is_square()
+            True
         """
         if self.is_zero():
             return True
@@ -1610,6 +1617,8 @@ cdef class PowerSeries(AlgebraElement):
             raise NotImplementedError(
                 "is_square() not implemented over a non-integral domain")
         if base.characteristic() == 2:
+            if base in _Fields and base.is_finite():
+                return not any(i % 2 and i < self.prec() for i in self.polynomial().dict())
             raise NotImplementedError(
                 "is_square() not implemented in characteristic 2")
 
@@ -1634,7 +1643,9 @@ cdef class PowerSeries(AlgebraElement):
         INPUT:
 
           - ``prec`` -- integer (default: ``None``); if not ``None`` and the
-            series has infinite precision, truncates series at precision ``prec``
+            series has infinite precision, truncate at precision ``prec``.
+            Over a finite field of characteristic two this also bounds the
+            precision of a root of a truncated series
 
           - ``extend`` -- boolean (default: ``False``); if ``True``, return a
             square root in an extension ring, if necessary. Otherwise, raise
@@ -1649,7 +1660,11 @@ cdef class PowerSeries(AlgebraElement):
           - ``all`` -- boolean (default: ``False``); if ``True``, return all
             square roots of ``self``, instead of just one
 
-        ALGORITHM: Newton's method
+        ALGORITHM:
+
+        Over a finite field of characteristic two, halve the even
+        exponents and apply inverse Frobenius to the coefficients.
+        Otherwise use Newton's method
 
         .. MATH::
 
@@ -1693,6 +1708,32 @@ cdef class PowerSeries(AlgebraElement):
             sage: [a^2 for a in v]
             [-1.0 + 1.0*t + 0.0*t^2 + 1.0*t^3 + O(t^5), -1.0 + 1.0*t + 0.0*t^2 + 1.0*t^3 + O(t^5)]
 
+        In characteristic two, a square root over a finite field is
+        unique. A coefficient at degree `i` in the root first affects
+        the square at degree `2i`::
+
+            sage: R.<x> = PowerSeriesRing(GF(2))
+            sage: (1 + x^2).sqrt()
+            1 + x
+            sage: R.one().sqrt(all=True)
+            [1]
+            sage: (x^2 + O(x^5)).square_root()
+            x + O(x^3)
+            sage: (1 + x^3).sqrt()
+            Traceback (most recent call last):
+            ...
+            ValueError: a square in characteristic two has no odd powers
+            sage: T.<v> = PowerSeriesRing(GF(2), implementation='pari')
+            sage: (v^4).sqrt(prec=1)
+            O(v^1)
+            sage: g = v^2 + v^7
+            sage: g.sqrt(extend=True, name='alpha')^2 == g
+            True
+            sage: F.<a> = GF(4)
+            sage: S.<s> = PowerSeriesRing(F)
+            sage: ((a + s^2)^2).sqrt() == a + s^2
+            True
+
         A formal square root::
 
             sage: K.<t> = PowerSeriesRing(QQ, 5)
@@ -1728,6 +1769,25 @@ cdef class PowerSeries(AlgebraElement):
 
         - William Stein
         """
+        base = self.base_ring()
+        binary = base in _Fields and base.characteristic() == 2 and base.is_finite()
+        if binary:
+            p = self.polynomial()
+            coeffs = p.dict()
+            limit = self.prec()
+            # Some backends retain polynomial terms beyond the cutoff.
+            if not any(i % 2 and i < limit for i in coeffs):
+                if limit is not infinity:
+                    limit = (limit + 1) // 2
+                if prec is not None:
+                    limit = min(limit, prec)
+                q = p.parent()({i // 2: c.sqrt() for i, c in coeffs.items()
+                                if i % 2 == 0 and i // 2 < limit})
+                ans = self._parent(q if q else base.zero(), prec=limit)
+                return [ans] if all else ans
+            if not extend:
+                raise ValueError("a square in characteristic two has no odd powers")
+
         if self.is_zero():
             ans = self._parent(0).O(self.prec()/2)
             if all:
@@ -1737,18 +1797,20 @@ cdef class PowerSeries(AlgebraElement):
         if all and not self.base_ring().is_integral_domain():
             raise NotImplementedError('all roots not implemented over a non-integral domain')
 
-        formal_sqrt = False
-        u = self.valuation_zero_part()
-        # TODO, fix underlying element sqrt()
-        try:
+        # A known odd term requires the formal extension even if
+        # the leading term itself is a square.
+        formal_sqrt = binary
+        if not binary:
+            u = self.valuation_zero_part()
+            # TODO, fix underlying element sqrt()
             try:
-                s = u[0].sqrt(extend=False)
-            except TypeError:
-                s = u[0].sqrt()
-        except ValueError:
-            formal_sqrt = True
-        if self.degree() == 0:
-            if not formal_sqrt:
+                try:
+                    s = u[0].sqrt(extend=False)
+                except TypeError:
+                    s = u[0].sqrt()
+            except ValueError:
+                formal_sqrt = True
+            if not formal_sqrt and self.degree() == 0:
                 a = self.parent()([s], self.prec())
                 if all:
                     return [a, -a]
@@ -1766,7 +1828,7 @@ cdef class PowerSeries(AlgebraElement):
                 if all:
                     if not self.base_ring().is_integral_domain():
                         raise NotImplementedError('all roots not implemented over a non-integral domain')
-                    return [a, -a]
+                    return [a] if binary else [a, -a]
                 else:
                     return a
             elif formal_sqrt:
@@ -1846,6 +1908,9 @@ cdef class PowerSeries(AlgebraElement):
 
         - Robert Bradshaw
         """
+        base = self.base_ring()
+        if base in _Fields and base.characteristic() == 2 and base.is_finite():
+            return self.sqrt()
         val = self.valuation()
         if val is not infinity and val % 2 == 1:
             raise ValueError("Square root not defined for power series of odd valuation.")
