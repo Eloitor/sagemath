@@ -410,6 +410,19 @@ cdef class pAdicZZpXElement(pAdicExtElement):
             4*7^2 + 7^3 + O(7^22)
             sage: b*b.frobenius()
             4*7^2 + 7^3 + O(7^22)
+
+        The norm multiplies the valuation of a zero ball by the residue
+        degree, including at negative absolute precision::
+
+            sage: U.<a> = Qq(9, 8, implementation='NTL')
+            sage: U(0, 3).norm(), U(0, -2).norm(), U(0).norm()
+            (O(3^6), O(3^-4), 0)
+            sage: T.<s> = Qp(3, 8).extension(polygen(ZZ)^2 - 3)
+            sage: T(0, 3).norm()
+            O(3^3)
+            sage: R.<b> = ZqCA(9, 8, implementation='NTL')
+            sage: R(0, 6).norm()
+            O(3^8)
         """
         if base is not None:
             if base is self.parent():
@@ -419,7 +432,8 @@ cdef class pAdicZZpXElement(pAdicExtElement):
         if self._is_exact_zero():
             return self.parent().ground_ring()(0)
         elif self._is_inexact_zero():
-            return self.ground_ring(0, self.valuation())
+            parent = self.parent()
+            return parent.ground_ring()(0, parent.relative_f() * self.valuation())
         if self.valuation() == 0:
             return self.parent().ground_ring()(self.matrix_mod_pn().det())
         else:
