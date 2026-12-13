@@ -113,6 +113,7 @@ from sage.rings.integer cimport Integer, smallInteger
 from sage.libs.gmp.mpz cimport *
 from sage.rings.fraction_field import FractionField
 from sage.rings.padics.padic_generic import pAdicGeneric
+from sage.rings.power_series_ring_element cimport PowerSeries
 
 from sage.structure.category_object cimport normalize_names
 
@@ -143,12 +144,23 @@ from sage.rings.polynomial.polydict cimport ETuple
 SymbolicRing = LazyImport('sage.symbolic.ring', 'SymbolicRing')
 
 
+cdef inline bint _keep_series_zero(object x) except -1:
+    # Called only for an apparent zero. An infinite series precision
+    # says nothing about the precision of the stored coefficients.
+    if not isinstance(x, PowerSeries):
+        return False
+    if (<PowerSeries>x)._prec is not infinity.Infinity:
+        return True
+    f = x.polynomial()
+    return hasattr(f, 'prec_degree') and f.prec_degree() >= 0
+
+
 cdef inline bint _can_drop_zero(object x) except -1:
     # Keep stored precision when multiplying or when x is itself a
     # coefficient of a polynomial in another variable.
     if isinstance(x, Polynomial_generic_dense_inexact):
         return not (<Polynomial_generic_dense_inexact>x)._coeffs
-    return not x
+    return not x and not _keep_series_zero(x)
 
 
 cdef class Polynomial(CommutativePolynomial):
@@ -12839,6 +12851,23 @@ cdef class Polynomial_generic_dense_inexact(Polynomial_generic_dense):
             ([O(3^3)], [O(3^3)])
             sage: ((y+f)*(y+1))[1][0]
             1 + O(3^3)
+
+        A coefficient can itself be a series with no unknown tail
+        and still have a constant known only modulo 27::
+
+            sage: # needs sage.rings.padics
+            sage: S.<s> = K[[]]
+            sage: A.<u> = S[]
+            sage: h = S([z])
+            sage: h.prec(), bool(h), A(h)[0].polynomial().list()
+            (+Infinity, False, [O(3^3)])
+            sage: A([h])[0].polynomial().list()
+            [O(3^3)]
+            sage: g = A([h, 1])
+            sage: (g*(1+u))[1][0], ((1+u)*g)[1][0]
+            (1 + O(3^3), 1 + O(3^3))
+            sage: A([S.zero()]).list()
+            []
         """
         return not self.is_zero()
 
@@ -12980,7 +13009,8 @@ cdef class Polynomial_generic_dense_inexact(Polynomial_generic_dense):
             O(u^3)
         """
         # An empty list returns the base ring's zero on lookup.
-        if a or a.precision_absolute() != P._base.zero().precision_absolute():
+        if (a or a.precision_absolute() != P._base.zero().precision_absolute()
+                or _keep_series_zero(a)):
             return self._new_c([a], P)
         return self._new_c([], P)
 
@@ -13000,7 +13030,8 @@ cdef class Polynomial_generic_dense_inexact(Polynomial_generic_dense):
         cdef RingElement c
         while n >= 0:
             c = x[n]
-            if c.is_zero() and c.precision_absolute() is infinity.Infinity:
+            if (c.is_zero() and c.precision_absolute() is infinity.Infinity
+                    and not _keep_series_zero(c)):
                 del x[n]
                 n -= 1
             else:
