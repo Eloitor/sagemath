@@ -67,6 +67,8 @@ AUTHORS:
 #                  https://www.gnu.org/licenses/
 # ****************************************************************************
 
+from libc.limits cimport LONG_MIN
+
 from sage.rings.infinity import infinity
 
 from sage.rings.rational_field import QQ
@@ -1844,6 +1846,30 @@ cdef class LaurentSeries(AlgebraElement):
             O(s^2)
             sage: L.zero().derivative().prec()
             +Infinity
+
+        The multiplier for the second term may exceed the range of
+        a C long even when the new shift fits::
+
+            sage: from ctypes import c_long, sizeof
+            sage: N = 2^(8 * sizeof(c_long) - 1)
+            sage: L([1, 1], N-1).derivative().list() == [N-1, N]
+            True
+            sage: L([1], -N).derivative()
+            Traceback (most recent call last):
+            ...
+            OverflowError: ...
+
+        In characteristic two the leading term can disappear. The
+        derivative can then fit even at the smallest shift::
+
+            sage: L.<t> = LaurentSeriesRing(GF(2))
+            sage: f = L([1], -N)
+            sage: f.derivative()
+            0
+            sage: f.add_bigoh(1-N).derivative().prec() == -N
+            True
+            sage: L([1, 1], -N).derivative().valuation() == -N
+            True
         """
         if var is not None and var != self._parent.gen():
             try:
@@ -1862,6 +1888,11 @@ cdef class LaurentSeries(AlgebraElement):
         a = self.__u.list()
         v = [(n+m)*a[m] for m from 0 <= m < len(a)]
         u = self._parent._power_series_ring(v, self.__u.prec())
+        # No shift is needed for an empty derivative. At LONG_MIN
+        # only its absolute cutoff may fit. Keep inexact coefficients
+        # even when the power series compares equal to zero.
+        if self.__n == LONG_MIN and not u and self.base_ring().is_exact():
+            return self._parent.zero().add_bigoh(self.prec() - 1)
         return type(self)(self._parent, u, n-1)
 
     def integral(self):
