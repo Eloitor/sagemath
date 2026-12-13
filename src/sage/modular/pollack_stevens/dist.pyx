@@ -1261,14 +1261,14 @@ cdef class WeightKAction(Action):
 
         OUTPUT:
 
-        - An `M \times M` matrix so that the action of `g` on a
+        - An immutable `M \times M` matrix so that the action of `g` on a
           distribution with `M` moments is given by a vector-matrix
           multiplication.
 
         .. NOTE::
 
-            This function caches its results.  To clear the cache use
-            :meth:`clear_cache`.
+            The action reuses these matrices. Use ``copy`` to obtain a
+            mutable matrix and :meth:`clear_cache` to clear the cache.
 
         EXAMPLES::
 
@@ -1277,33 +1277,78 @@ cdef class WeightKAction(Action):
             sage: g = Matrix(ZZ,2,2,[1,3,0,1])
             sage: v * D._act.actor()(g) # indirect doctest
             (5, 17, 64, 253)
+
+        For an upper triangular unipotent matrix, the entry in position
+        ``(0, 1)`` is the translation parameter. Its precision must depend
+        only on the current input, even when two matrices compare equal::
+
+            sage: K = Qp(3, 10)
+            sage: D = Symk(1, base=K, act_padic=True)
+            sage: G = D._act.actor()
+            sage: g = G([1, 1, 0, 1])
+            sage: h = G([1, K(1).add_bigoh(4), 0, 1])
+            sage: g == h
+            True
+            sage: D.clear_cache()
+            sage: [D.acting_matrix(s, 2)[0, 1].precision_absolute() for s in (g, h, g)]
+            [10, 4, 10]
+
+        The same applies to a truncation of the distribution action::
+
+            sage: D = OverconvergentDistributions(0, 3, 8, base=K)
+            sage: G = D._act.actor()
+            sage: g, h = G(g.matrix()), G(h.matrix())
+            sage: D.clear_cache()
+            sage: D.acting_matrix(h, 6)[0, 1].precision_absolute()
+            4
+            sage: D.acting_matrix(g, 3)[0, 1].precision_absolute()
+            10
         """
         g = g.matrix()
-        if g not in self._maxprecs:
-            A = self._compute_acting_matrix(g, M)
-            self._actmat[g] = {M: A}
-            self._maxprecs[g] = M
-            return A
-        else:
-            mats = self._actmat[g]
-            if M in mats:
-                return mats[M]
-            maxprec = self._maxprecs[g]
-            if M < maxprec:
-                A = mats[maxprec][:M, :M]  # submatrix; might want to reduce precisions
-                mats[M] = A
+        R = g.base_ring()
+        if isinstance(R, pAdicGeneric):
+            # Entrywise precisions do not describe correlations or lazy data.
+            if R.is_lattice_prec() or R.is_relaxed():
+                A = self._compute_acting_matrix(g, M)
+                A.set_immutable()
                 return A
-            if M < 30:  # This should not be hard-coded
+            # Compare precisions before comparing the entries themselves.
+            key = (R, tuple([x.precision_absolute() for x in g.list()]), g)
+        else:
+            key = (R, g)
+        try:
+            mats = self._actmat.get(key)
+        except TypeError:
+            # Some p-adic extensions have unhashable elements.
+            A = self._compute_acting_matrix(g, M)
+            A.set_immutable()
+            return A
+        if mats is None:
+            A = self._compute_acting_matrix(g, M)
+            A.set_immutable()
+            self._actmat[key] = {M: A}
+            self._maxprecs[key] = M
+            return A
+        if M in mats:
+            return mats[M]
+        maxprec = self._maxprecs[key]
+        if M > maxprec:
+            # Doubling can exceed the dimension of a symmetric power.
+            if M < 30 and not self._symk:  # This should not be hard-coded
                 maxprec = max([M, 2 * maxprec])  # This may be wasting memory
             else:
                 maxprec = M
-            self._maxprecs[g] = maxprec
-            mats[maxprec] = self._compute_acting_matrix(g, maxprec)  # could lift from current maxprec
+            A = self._compute_acting_matrix(g, maxprec)
+            A.set_immutable()
+            mats[maxprec] = A
+            self._maxprecs[key] = maxprec
             if M == maxprec:
-                return mats[maxprec]
-            A = mats[maxprec][:M, :M]  # submatrix; might want to reduce precisions
-            mats[M] = A
-            return A
+                return A
+        # A slice of an immutable matrix can be mutable.
+        A = mats[maxprec][:M, :M]
+        A.set_immutable()
+        mats[M] = A
+        return A
 
     cpdef _compute_acting_matrix(self, g, M):
         r"""
@@ -1333,6 +1378,84 @@ cdef class WeightKAction(Action):
         raise NotImplementedError
 
 
+cdef Matrix _distribution_matrix(R, k, a, b, c, d, Py_ssize_t M):
+    r"""
+    Compute the first M columns modulo `y^M` for a p-adic unit `a`.
+
+    TESTS:
+
+    For `k=0`, column one represents `y/(1+cy)` when `a=d=1` and
+    `b=0`. Its quadratic coefficient is `-c`, even when `c` is an
+    inexact zero. The first moment of a Dirac mass at 1 then becomes
+    `1/(1+c)`::
+
+        sage: D = OverconvergentDistributions(0, 3, 8)
+        sage: D.clear_cache()
+        sage: z = D.base_ring()(0).add_bigoh(2)
+        sage: mu = D([1]*8)
+        sage: mu.act_right([1, 0, z, 1]).moment(1)
+        1 + O(3^2)
+
+    Check a coefficient beyond the classical columns over a field::
+
+        sage: from sage.modular.pollack_stevens.sigma0 import Sigma0
+        sage: K = Qp(3, 8)
+        sage: D = OverconvergentDistributions(2, 3, 8, base=K)
+        sage: D.clear_cache()
+        sage: g = Sigma0(3, base_ring=K)([1, 0, K(0).add_bigoh(2), 1])
+        sage: A = D.acting_matrix(g, 6)
+        sage: A[4, 3], A[5, 3]
+        (O(3^2), O(3^4))
+
+    The zeroth powers in the binomial columns are one even for
+    inexact zeros in a ramified extension. Bypass the matrix cache
+    since these field elements may be unhashable::
+
+        sage: x = polygen(ZZ)
+        sage: L = Qp(2, 18).extension(x^2 - 2, names='s')
+        sage: z = L(0).add_bigoh(3)
+        sage: g = matrix(L, [[1, z], [z, 1]])
+        sage: D = OverconvergentDistributions(2, 2, 6, base=L)
+        sage: A = D._act._compute_acting_matrix(g, 6)
+        sage: all(t == 1 and t.precision_absolute() >= 3 for t in A.diagonal())
+        True
+    """
+    cdef Matrix B = matrix(R, M, M)
+    cdef Py_ssize_t i, j
+    # T_j = (a+c*y)^(k-j) * (b+d*y)^j. Series arithmetic may drop
+    # trailing inexact zeros. Keep each coefficient, including those
+    # above the apparent degree. Only the first k+1 columns have a
+    # known degree bound.
+    inv = a.inverse_of_unit()
+    for j in range(M):
+        if j == 0 or j == k:
+            # At j=k the column is independent of a and c.
+            u, v = (a, c) if j == 0 else (b, d)
+            for i in range(min(k + 1, M)):
+                term = R(k.binomial(i))
+                if i < k:
+                    term *= u**(k-i)
+                if i:
+                    term *= v**i
+                B.set_unsafe(i, j, term)
+        else:
+            # Solve (a+c*y) T_j = (b+d*y) T_(j-1) in ascending order.
+            t = inv * b * B.get_unsafe(0, j-1)
+            B.set_unsafe(0, j, t)
+            for i in range(1, min(k + 1, M) if j < k else M):
+                t = inv * (b * B.get_unsafe(i, j-1) + d * B.get_unsafe(i-1, j-1) - c * t)
+                B.set_unsafe(i, j, t)
+    return B
+
+
+cdef Matrix _twist_matrix(WeightKAction action, Matrix B, a, b, c, d):
+    if action._character is not None:
+        B *= action._character(a)
+    if action._dettwist is not None:
+        B *= (a * d - b * c) ** action._dettwist
+    return B
+
+
 cdef class WeightKAction_vector(WeightKAction):
     cpdef _compute_acting_matrix(self, g, M):
         r"""
@@ -1358,6 +1481,32 @@ cdef class WeightKAction_vector(WeightKAction):
             sage: g = Matrix(ZZ,2,2,[-2,1,-1,0])
             sage: v * D._act.actor()(g) # indirect doctest
             (-107, 35, -12, 5)
+
+        The first symmetric power recovers the input matrix even if
+        its top left entry has positive valuation::
+
+            sage: from sage.modular.pollack_stevens.sigma0 import Sigma0
+            sage: K = Qp(3, 5)
+            sage: g = matrix(K, [[K(27).add_bigoh(5), 1], [1, 1]])
+            sage: s = Sigma0(1, base_ring=K)(g)
+            sage: D = Symk(1, base=K, act_padic=True)
+            sage: A = D.acting_matrix(s, 2)
+            sage: A == g and all(x.precision_absolute() >= 5 for x in A.list())
+            True
+
+        An inexact zero in the last row keeps its precision::
+
+            sage: h = Sigma0(1, base_ring=K)([1, 1, 1, K(0).add_bigoh(5)])
+            sage: D.acting_matrix(h, 2)[1, 1].precision_absolute()
+            5
+
+        Request a truncation before the full second symmetric power::
+
+            sage: D = Symk(2, base=K, act_padic=True)
+            sage: B = D.acting_matrix(s, 2)
+            sage: A = D.acting_matrix(s, 3)
+            sage: A[:2,:2] == B and A[2,2] == 1 and A[2,2].precision_absolute() >= 5
+            True
         """
         # tim = verbose("Starting")
         a, b, c, d = self._adjuster(g)
@@ -1371,30 +1520,42 @@ cdef class WeightKAction_vector(WeightKAction):
                 base_ring = Zmod(self._p ** M)
         else:
             base_ring = self.underlying_set().base_ring()
+        if not self._symk and isinstance(base_ring, pAdicGeneric) and M > 0 and k >= 0:
+            a, b, c, d = map(base_ring, (a, b, c, d))
+            if a.valuation() == 0:
+                return _twist_matrix(self, _distribution_matrix(base_ring, k, a, b, c, d, M),
+                                     a, b, c, d)
         cdef Matrix B = matrix(base_ring, M, M)
         if M == 0:
             return B.change_ring(self.codomain().base_ring())
-        R = PowerSeriesRing(base_ring, 'y', default_prec=M)
-        y = R.gen()
-        # tim = verbose("Checked, made R",tim)
-        # special case for small precision, large weight
-        scale = (b + d * y) / (a + c * y)
-        t = (a + c * y) ** k  # will already have precision M
-        cdef long row, col
-        # tim = verbose("Made matrix",tim)
-        for col in range(M):
-            for row in range(M):
-                B.set_unsafe(row, col, t[row])
-            t *= scale
+        cdef long row, col, j
+        if self._symk and M <= k + 1 and not base_ring.is_exact():
+            # Form the coefficients of (a+c*y)^(k-col) * (b+d*y)^col
+            # directly. Division by a+c*y can lose precision even for
+            # unit determinant. Keep trailing inexact zeros as well.
+            for col in range(M):
+                coeffs = [base_ring.one()] + [base_ring.zero()] * (M - 1)
+                for j in range(k):
+                    u, v = (a, c) if j < k - col else (b, d)
+                    for row in range(min(j + 1, M - 1), 0, -1):
+                        coeffs[row] = u * coeffs[row] + v * coeffs[row - 1]
+                    coeffs[0] *= u
+                for row in range(M):
+                    B.set_unsafe(row, col, coeffs[row])
+        else:
+            R = PowerSeriesRing(base_ring, 'y', default_prec=M)
+            y = R.gen()
+            scale = (b + d * y) / (a + c * y)
+            t = (a + c * y) ** k
+            for col in range(M):
+                for row in range(M):
+                    B.set_unsafe(row, col, t[row])
+                t *= scale
         # verbose("Finished loop",tim)
         # the changering here is annoying, but otherwise we have to
         # change ring each time we multiply
         B = B.change_ring(self.codomain().base_ring())
-        if self._character is not None:
-            B *= self._character(a)
-        if self._dettwist is not None:
-            B *= (a * d - b * c) ** (self._dettwist)
-        return B
+        return _twist_matrix(self, B, a, b, c, d)
 
     cpdef _act_(self, g, _v):
         r"""

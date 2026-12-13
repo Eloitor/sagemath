@@ -350,8 +350,8 @@ class OverconvergentDistributions_abstract(Module):
 
     def acting_matrix(self, g, M):
         r"""
-        Return the matrix for the action of `g` on ``self``, truncated to
-        the first `M` moments.
+        Return the immutable matrix for the action of `g` on ``self``,
+        truncated to the first `M` moments.
 
         EXAMPLES::
 
@@ -371,6 +371,30 @@ class OverconvergentDistributions_abstract(Module):
             [  0   3  24 144]
             [  0   0   9 108]
             [  0   0   0  27]
+
+        Use a copy to edit a matrix without changing subsequent actions::
+
+            sage: D = Symk(1)
+            sage: g = Sigma0(1)([1, 1, 0, 1])
+            sage: A = D.acting_matrix(g, 2)
+            sage: A.is_immutable()
+            True
+            sage: B = copy(A)
+            sage: B[0, 1] = 15
+            sage: (D([1, 0]) * g).moment(1)
+            1
+
+        TESTS:
+
+        Truncating a larger matrix and growing the cache must also
+        give immutable matrices::
+
+            sage: D = OverconvergentDistributions(0, 3, 10)
+            sage: D.clear_cache()
+            sage: g = Sigma0(3)([1, 1, 0, 1])
+            sage: all(D.acting_matrix(g, m).is_immutable()
+            ....:     for m in (3, 2, 4, 6, 8))
+            True
         """
         return self._act.acting_matrix(g, M)
 
