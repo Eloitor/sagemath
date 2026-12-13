@@ -16,6 +16,43 @@ from cpython.tuple cimport *
 # algorithms.                                                           #
 #########################################################################
 cdef class MatrixWindow:
+    """
+    A rectangular view of a matrix.
+
+    Writing through a window invalidates cached data on the matrix.
+    Like direct assignment, it requires the matrix to be mutable at
+    the time of the write.
+
+    EXAMPLES::
+
+        sage: A = matrix(QQ, [[1, 1], [0, 1]])
+        sage: W = A.matrix_window(0, 1, 1, 1)
+        sage: A.rows()[0][1]
+        1
+        sage: W[0, 0] = QQ(15)
+        sage: A[0, 1], A.rows()[0][1]
+        (15, 15)
+        sage: A.set_immutable()
+        sage: W[0, 0] = QQ(7)
+        Traceback (most recent call last):
+        ...
+        ValueError: matrix is immutable...
+        sage: W.set_to_zero()
+        Traceback (most recent call last):
+        ...
+        ValueError: matrix is immutable...
+        sage: W[0, 0]
+        15
+
+    A block operation also clears the cached determinant and rank::
+
+        sage: B = matrix(QQ, [[1, 1], [1, 1]])
+        sage: B.det(), B.rank()
+        (0, 1)
+        sage: B.matrix_window(1, 1, 1, 1).add(matrix(QQ, [[1]]).matrix_window())
+        sage: B.det(), B.rank()
+        (1, 2)
+    """
     ############################
     # creation and initialization
     ############################
@@ -87,6 +124,7 @@ cdef class MatrixWindow:
 
     def __setitem__(self, ij, x):
         cdef Py_ssize_t i, j
+        self._matrix.check_mutability()
         if isinstance(ij, tuple):
             # ij is a tuple, so we get i and j efficiently, construct corresponding integer entry.
             if PyTuple_Size(ij) != 2:
@@ -148,6 +186,7 @@ cdef class MatrixWindow:
         cdef Py_ssize_t i, j
         if self._nrows != A._nrows or self._ncols != A._ncols:
             raise ArithmeticError("incompatible dimensions")
+        self._matrix.check_mutability()
         for i from 0 <= i < self._nrows:
             for j from 0 <= j < self._ncols:
                 self.set_unsafe(i, j, A.get_unsafe(i, j))
@@ -155,6 +194,7 @@ cdef class MatrixWindow:
 
     cpdef set_to_zero(MatrixWindow self):
         cdef Py_ssize_t i, j
+        self._matrix.check_mutability()
         z = self._zero()
         for i from 0 <= i < self._nrows:
             for j from 0 <= j < self._ncols:
@@ -164,6 +204,7 @@ cdef class MatrixWindow:
         cdef Py_ssize_t i, j
         if self._nrows != A._nrows or self._ncols != A._ncols:
             raise ArithmeticError("incompatible dimensions")
+        self._matrix.check_mutability()
         for i from 0 <= i < self._nrows:
             for j from 0 <= j < self._ncols:
                 self.set_unsafe(i, j, self.get_unsafe(i, j) + A.get_unsafe(i, j))
@@ -172,6 +213,7 @@ cdef class MatrixWindow:
         cdef Py_ssize_t i, j
         if self._nrows != A._nrows or self._ncols != A._ncols:
             raise ArithmeticError("incompatible dimensions")
+        self._matrix.check_mutability()
         for i from 0 <= i < self._nrows:
             for j from 0 <= j < self._ncols:
                 self.set_unsafe(i, j, self.get_unsafe(i, j) - A.get_unsafe(i, j))
@@ -182,12 +224,14 @@ cdef class MatrixWindow:
             raise ArithmeticError("incompatible dimensions")
         if self._nrows != B._nrows or self._ncols != B._ncols:
             raise ArithmeticError("incompatible dimensions")
+        self._matrix.check_mutability()
         for i from 0 <= i < self._nrows:
             for j from 0 <= j < self._ncols:
                 self.set_unsafe(i, j, A.get_unsafe(i, j) + B.get_unsafe(i, j))
 
     cpdef set_to_diff(MatrixWindow self, MatrixWindow A, MatrixWindow B):
         cdef Py_ssize_t i, j
+        self._matrix.check_mutability()
         for i from 0 <= i < self._nrows:
             for j from 0 <= j < self._ncols:
                 self.set_unsafe(i, j, A.get_unsafe(i, j) - B.get_unsafe(i, j))
@@ -196,6 +240,7 @@ cdef class MatrixWindow:
         cdef Py_ssize_t i, j, k
         if A._ncols != B._nrows or self._nrows != A._nrows or self._ncols != B._ncols:
             raise ArithmeticError("incompatible dimensions")
+        self._matrix.check_mutability()
         for i from 0 <= i < A._nrows:
             for j from 0 <= j < B._ncols:
                 s = self._zero()
@@ -207,6 +252,7 @@ cdef class MatrixWindow:
         cdef Py_ssize_t i, j, k
         if A._ncols != B._nrows or self._nrows != A._nrows or self._ncols != B._ncols:
             raise ArithmeticError("incompatible dimensions")
+        self._matrix.check_mutability()
         for i from 0 <= i < A._nrows:
             for j from 0 <= j < B._ncols:
                 s = self.get_unsafe(i, j)
@@ -218,6 +264,7 @@ cdef class MatrixWindow:
         cdef Py_ssize_t i, j, k
         if A._ncols != B._nrows or self._nrows != A._nrows or self._ncols != B._ncols:
             raise ArithmeticError("incompatible dimensions")
+        self._matrix.check_mutability()
         for i from 0 <= i < A._nrows:
             for j from 0 <= j < B._ncols:
                 s = self.get_unsafe(i, j)
@@ -226,6 +273,7 @@ cdef class MatrixWindow:
                 self.set_unsafe(i, j, s)
 
     cpdef swap_rows(MatrixWindow self, Py_ssize_t a, Py_ssize_t b):
+        self._matrix.check_mutability()
         self._matrix.swap_rows_c(self._row + a, self._row + b)
 
     def echelon_in_place(MatrixWindow self):
