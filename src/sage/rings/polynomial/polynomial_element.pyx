@@ -12866,6 +12866,41 @@ cdef class Polynomial_generic_dense_inexact(Polynomial_generic_dense):
         self._normalize()
         return self
 
+    cdef Polynomial _mul_term(self, Polynomial term, bint term_on_right):
+        r"""
+        Use a shift only if the lower coefficients are exactly zero.
+
+        TESTS::
+
+            sage: # needs sage.rings.padics
+            sage: K.<a> = Qq(9, 10)
+            sage: R.<t> = K[]
+            sage: f = R([K(0).add_bigoh(3), 1])
+            sage: g = 1 + t
+            sage: (f*g).list()
+            [O(3^3), 1 + O(3^3), 1 + O(3^10)]
+            sage: (g*f)[1], f.multiplication_trunc(g, 8)[1]
+            (1 + O(3^3), 1 + O(3^3))
+
+        The same issue occurs in positive characteristic::
+
+            sage: A.<u> = GF(3)[[]]
+            sage: B.<x> = A[]
+            sage: h = B([1, 1]) * B([O(u^3), 1])
+            sage: h.list()
+            [O(u^3), 1 + O(u^3), 1]
+        """
+        # is_term() tests the lower coefficients by truth value. An
+        # inexact zero there can affect even a visible product coefficient.
+        cdef list coeffs = (<Polynomial_generic_dense>term)._coeffs
+        cdef Py_ssize_t i
+        for i in range(len(coeffs) - 1):
+            if coeffs[i].precision_absolute() is not infinity.Infinity:
+                if term_on_right:
+                    return self._mul_generic(term)
+                return term._mul_generic(self)
+        return Polynomial_generic_dense._mul_term(self, term, term_on_right)
+
     cdef int _normalize(self) except -1:
         r"""
         TESTS::
