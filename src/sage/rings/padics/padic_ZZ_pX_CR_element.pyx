@@ -2906,6 +2906,14 @@ cdef class pAdicZZpXCRElement(pAdicZZpXElement):
             32
             sage: K(0, 0).matrix_mod_pn().is_zero()
             True
+
+        A unit multiple of the modulus defines the same relation::
+
+            sage: x = polygen(ZZ)
+            sage: U.<a> = Qq(4, 4, modulus=3*(x^2 + x + 1), implementation='NTL')
+            sage: (2*a).matrix_mod_pn()
+            [ 0  2]
+            [30 30]
         """
         if self.valuation_c() < 0:
             raise ValueError("self must be integral")
@@ -2924,7 +2932,9 @@ cdef class pAdicZZpXCRElement(pAdicZZpXElement):
             # The cached modulus may lack a digit even though the
             # element is known to this absolute precision.
             f = self.parent().defining_polynomial(exact=True)
-            coeffs = [R(f[j]) for j in range(n)]
+            # An unramified modulus need only have unit leading coefficient.
+            inv_lc = ~R(f[n])
+            coeffs = [R(f[j]) * inv_lc for j in range(n)]
             row = [R(Integer(a)) for a in cur.list()]
             row.extend([R.zero()] * (n - len(row)))
             for i in range(n):
