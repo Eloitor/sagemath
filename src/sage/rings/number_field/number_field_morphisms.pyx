@@ -556,6 +556,30 @@ def create_embedding_from_approx(K, gen_image):
         raise TypeError("Embedding (type %s) must be a morphism or element." % type(gen_image))
 
 
+cdef _cyclotomic_exponents(L, x, order):
+    """
+    Return possible exponents in L of a root of the given exact order.
+
+    In a shared local field the first matching power can have the
+    wrong order. Distinct primitive powers can also coincide at the
+    precision of the supplied embeddings.
+    """
+    ell = L.coerce_embedding()
+    if (ell is not None and ell.codomain() is x.parent()
+            and hasattr(x, 'precision_absolute')):
+        step = L._n() // order
+        root = ell(L.gen()) ** step
+        power = root.parent().one()
+        matches = []
+        for j in range(order):
+            if power == x and order.gcd(j) == 1:
+                matches.append(step * j)
+            power *= root
+        return matches
+    e = L._log_gen(x)
+    return [] if e is None else [e]
+
+
 cdef class CyclotomicFieldEmbedding(NumberFieldEmbedding):
     """
     Specialized class for converting cyclotomic field elements into a
@@ -607,6 +631,31 @@ cdef class CyclotomicFieldEmbedding(NumberFieldEmbedding):
             -1
             sage: b + a
             -1
+
+        The first matching power modulo 2 has order seven. The image
+        of a primitive fourteenth root must still have order fourteen::
+
+            sage: # needs sage.rings.padics
+            sage: F = Qq(8, 1, names='w')
+            sage: r = -F.teichmuller(F.residue_field().gen())
+            sage: A.<a> = CyclotomicField(14, embedding=r)
+            sage: B.<b> = CyclotomicField(14, embedding=r^9)
+            sage: A(b) == a^9
+            True
+            sage: A(b^7), A(b)^7
+            (-1, -1)
+
+        Do not choose between indistinguishable conjugates::
+
+            sage: # needs sage.rings.padics
+            sage: K = Qp(3, 8)
+            sage: T.<t> = K.extension(polygen(K)^2 + 3*polygen(K) + 3)
+            sage: C = CyclotomicField(3, 'c', embedding=1+t)
+            sage: D = CyclotomicField(3, 'd', embedding=(1+t).add_bigoh(1))
+            sage: CyclotomicFieldEmbedding(C, D)
+            Traceback (most recent call last):
+            ...
+            PrecisionError: cannot distinguish the primitive roots at this precision
         """
         Morphism.__init__(self, K, L)
         from sage.rings.number_field.number_field import NumberField_cyclotomic
@@ -616,7 +665,13 @@ cdef class CyclotomicFieldEmbedding(NumberFieldEmbedding):
         Ln = L._n()
         if not Kn.divides(Ln):
             raise TypeError("The zeta_order of the new field must be a multiple of the zeta_order of the original.")
-        self.ratio = L._log_gen(K.coerce_embedding()(K.gen()))
+        exponents = _cyclotomic_exponents(L, K.coerce_embedding()(K.gen()), Kn)
+        if not exponents:
+            raise ValueError("cannot identify the primitive root of unity")
+        if len(exponents) != 1:
+            from sage.rings.padics.precision_error import PrecisionError
+            raise PrecisionError("cannot distinguish the primitive roots at this precision")
+        self.ratio = exponents[0]
         self._gen_image = L.gen() ** self.ratio
 
     cdef dict _extra_slots(self):
