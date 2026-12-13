@@ -237,6 +237,7 @@ class UnramifiedExtensionFieldCappedRelative(UnramifiedExtensionGeneric, pAdicCa
             ....:     A = Zq(4, 8, type=model, names='u', implementation='NTL')
             ....:     K = A.fraction_field()
             ....:     a = (1 + A.gen()).add_bigoh(3)
+            ....:     assert K.coerce(a.add_bigoh(0)).precision_absolute() == 0
             ....:     assert K.coerce(a).precision_absolute() == 3
             ....:     assert K(a, 2).precision_absolute() == 2
             ....:     assert K.coerce(a) == 1 + K.gen()
