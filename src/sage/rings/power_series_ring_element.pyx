@@ -141,6 +141,17 @@ cdef _valuation_for_product(PowerSeries f):
     return v
 
 
+cdef void _check_zero_root(PowerSeries f) except *:
+    # Called only on series indistinguishable from zero. Even a zero
+    # at the absolute cap can have a square root visible at that cap.
+    if f.prec() == 0:
+        return
+    poly = f.polynomial()
+    if hasattr(poly, 'prec_degree') and poly.prec_degree() >= 0:
+        from sage.rings.padics.precision_error import PrecisionError
+        raise PrecisionError("a stored coefficient may change the valuation")
+
+
 cdef class PowerSeries(AlgebraElement):
     """
     A power series. Base class of univariate and
@@ -1209,6 +1220,7 @@ cdef class PowerSeries(AlgebraElement):
             return super().__pow__(right, dummy)
 
         if self.is_zero():
+            _check_zero_root(self)
             return self.parent()(0).O((self.prec()*right).floor())
 
         d = right.denominator()
@@ -1677,6 +1689,7 @@ cdef class PowerSeries(AlgebraElement):
             NotImplementedError: is_square() not implemented in characteristic 2
         """
         if self.is_zero():
+            _check_zero_root(self)
             return True
         if self.degree() == 0:
             return self[0].is_square()
@@ -1789,6 +1802,24 @@ cdef class PowerSeries(AlgebraElement):
             ...
             ValueError: unable to take the square root of 1/2
 
+        A constant known modulo 27 may be 81, with square roots
+        9 and -9. There is no reason to return an exact zero::
+
+            sage: # needs sage.rings.padics
+            sage: K.<a> = Qq(9, 10)
+            sage: R.<t> = K[[]]
+            sage: f = R([K.zero().add_bigoh(3)])
+            sage: f.sqrt()
+            Traceback (most recent call last):
+            ...
+            PrecisionError: a stored coefficient may change the valuation
+            sage: f.add_bigoh(8).nth_root(2)
+            Traceback (most recent call last):
+            ...
+            PrecisionError: a stored coefficient may change the valuation
+            sage: R.zero().sqrt(), R.zero().add_bigoh(8).sqrt()
+            (0, O(t^4))
+
         Check :issue:`30655`::
 
             sage: t = polygen(QQ, 't')
@@ -1804,6 +1835,7 @@ cdef class PowerSeries(AlgebraElement):
         - William Stein
         """
         if self.is_zero():
+            _check_zero_root(self)
             ans = self._parent(0).O(self.prec()/2)
             if all:
                 return [ans]
@@ -2000,6 +2032,9 @@ cdef class PowerSeries(AlgebraElement):
         val = self.valuation()
 
         if self.is_zero():
+            if n == 1:
+                return self
+            _check_zero_root(self)
             if val is infinity:
                 return self
             return self.parent()(0).O(val // n)
