@@ -591,6 +591,26 @@ class Polynomial_padic_capped_relative_dense(Polynomial_generic_cdv, Polynomial_
         # The generic short product drops trailing coefficients that
         # compare equal to zero. Use the precision-aware product even
         # when one of the inputs is indistinguishable from zero.
+        if n <= 0:
+            return self.parent().zero()
+        if n < 8:
+            # At most 28 products. Avoid constructing three additional
+            # polynomials and encoding the precisions as integer powers.
+            a = self._list
+            if a is None:
+                a = [self[i] for i in range(min(n, len(self._relprecs)))]
+            b = right._list
+            if b is None:
+                b = [right[i] for i in range(min(n, len(right._relprecs)))]
+            if not a or not b:
+                return self.parent().zero()
+            out = [self.base_ring().zero()] * min(n, len(a) + len(b) - 1)
+            for i, x in enumerate(a[:n]):
+                for j, y in enumerate(b[:n-i]):
+                    out[i+j] += x * y
+            while out and out[-1]._is_exact_zero():
+                out.pop()
+            return self.parent()(out, check=False)
         return (self[:n] * right[:n])[:n]
 
     def _lmul_(self, right):
