@@ -290,6 +290,36 @@ cdef class PowerSeries_poly(PowerSeries):
             1 + 3*y^2 + 4*y^4 + 2*y^6 + y^8 + 3*y^10 + 4*y^12 + O(y^14)
             sage: h(y^2, x=3)
             1 + 3*y^2 + 4*y^4 + 2*y^6 + y^8 + 3*y^10 + 4*y^12 + O(y^14)
+
+        A constant approximation still depends on the target variable
+        and any substitutions in the coefficients::
+
+            sage: A.<x> = ZZ[]
+            sage: P.<t> = PowerSeriesRing(A)
+            sage: S.<u> = PowerSeriesRing(A)
+            sage: f = x + O(t^3)
+            sage: f(u^2)
+            x + O(u^6)
+            sage: f(u^2, 2)
+            2 + O(u^6)
+            sage: O(t^0)(u)
+            O(u^0)
+            sage: B.<w> = A[]
+            sage: O(t^0)(B.zero(), 2)
+            O(w^0)
+
+        A Laurent series known only up to a power of its variable can
+        have infinite reported valuation without being exactly zero::
+
+            sage: L.<v> = LaurentSeriesRing(QQ)
+            sage: R.<z> = PowerSeriesRing(QQ)
+            sage: g = z^2 + O(z^3)
+            sage: g(O(v^3))
+            O(v^6)
+            sage: g(O(v^0))
+            Traceback (most recent call last):
+            ...
+            ValueError: Can only substitute elements of positive valuation
         """
         P = self.parent()
 
@@ -342,11 +372,25 @@ cdef class PowerSeries_poly(PowerSeries):
             else:
                 t = 0
 
-        if t == infinity:
-            return self[0]
+        # An inexact Laurent zero reports infinite valuation.
+        from sage.rings.laurent_series_ring_element import LaurentSeries
+        if t == infinity and isinstance(a, LaurentSeries):
+            t = a.prec()
 
         if t <= 0:
             raise ValueError("Can only substitute elements of positive valuation")
+
+        if not s:
+            # Even the constant coefficient is unknown, including
+            # when the argument is exactly zero.
+            from sage.rings.polynomial.polynomial_element import Polynomial
+            if isinstance(a, (PowerSeries, LaurentSeries, Polynomial)):
+                return self.__f(x).add_bigoh(0)
+
+        if t == infinity:
+            if s and len(x) > 1:
+                return self.__f(x)
+            return self[0]
 
         if not Q.has_coerce_map_from(P.base_ring()):
             from sage.structure.element import canonical_coercion
@@ -362,7 +406,9 @@ cdef class PowerSeries_poly(PowerSeries):
                 from sage.rings.big_oh import O
                 return self[0] + O(p**(s*t))
             else:
-                return P(self[0]).add_bigoh(s*t)
+                # Evaluate in the target parent, including any
+                # positional substitutions in the coefficients.
+                return self.__f(x).add_bigoh(s*t)
 
         try:
             u = a.prec()
