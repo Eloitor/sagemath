@@ -1242,13 +1242,28 @@ class Polynomial_padic_capped_relative_dense(Polynomial_generic_cdv, Polynomial_
             ...
             PrecisionError: Not enough precision on the coefficient of t
 
+        Ignore exact padding when checking the degree. A coefficient
+        of finite precision between exact zeros still matters::
+
+            sage: R([5, 0, 1, 0]).is_eisenstein(secure=True)
+            True
+            sage: R([5, 0, 1, 0, K(0, 4), 0]).is_eisenstein(secure=True)
+            Traceback (most recent call last):
+            ...
+            PrecisionError: The degree of the polynomial is not determined
+            sage: R.zero().is_eisenstein(secure=True)
+            False
+
         AUTHOR:
 
         - Xavier Caruso (2013-03)
         """
-        deg = self.degree()
-        if secure and self.prec_degree() > deg:
-            raise PrecisionError("The degree of the polynomial is not determined")
+        try:
+            deg = self.degree(secure=secure)
+        except PrecisionError:
+            raise PrecisionError("The degree of the polynomial is not determined") from None
+        if not self._relprecs:
+            return False
         if self._valaddeds is None:
             self._comp_valaddeds()
         compval = 1 - self._valbase
