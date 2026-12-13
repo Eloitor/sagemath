@@ -176,6 +176,34 @@ class Polynomial_padic_capped_relative_dense(Polynomial_generic_cdv, Polynomial_
         """
         return self.__class__(P, [a], check=False)
 
+    def constant_coefficient(self):
+        r"""
+        Return the constant coefficient with its absolute precision.
+
+        A polynomial of apparent degree `-1` may still carry precision
+        information at index zero.
+
+        EXAMPLES::
+
+            sage: K = Qp(3, 10)
+            sage: R.<t> = K[]
+            sage: f = R(K.zero().add_bigoh(3))
+            sage: f.degree(), f[0], f.constant_coefficient()
+            (-1, O(3^3), O(3^3))
+            sage: R.coerce_map_from(K).section()(f)
+            O(3^3)
+            sage: A = Zp(3, 10)
+            sage: S.<s> = A[]
+            sage: (S(1) - S(1)).constant_coefficient()
+            O(3^10)
+            sage: S.zero().constant_coefficient()
+            0
+        """
+        # A cached list can omit exact zero padding.
+        if self._list is not None and not self._list:
+            return self.base_ring().zero()
+        return self[0]
+
     def _normalize(self):
         # Currently slow: need to optimize
         if not self._normalized:
