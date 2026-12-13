@@ -1126,9 +1126,18 @@ cdef class LaurentSeries(AlgebraElement):
              + x^12 + x^13 + x^14 + x^15 + x^16 + x^17 + x^18 + x^19 + O(x^20)
             sage: f.truncate_laurentseries(10)
             1 + x + x^2 + x^3 + x^4 + x^5 + x^6 + x^7 + x^8 + x^9 + O(x^10)
+
+        The error term remains even when no terms are retained::
+
+            sage: x.truncate_laurentseries(1)
+            O(x^1)
+            sage: (x^-2 + O(x^3)).truncate_laurentseries(-4)
+            O(x^-4)
+            sage: O(x^-2).truncate_laurentseries(1)
+            O(x^-2)
         """
         if n <= self.__n:
-            return self._parent.zero()
+            return self._parent.zero().add_bigoh(n)
         return type(self)(
             self._parent,
             self.__u.truncate_powerseries(n - self.__n),
