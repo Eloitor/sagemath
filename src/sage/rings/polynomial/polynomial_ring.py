@@ -235,6 +235,20 @@ class PolynomialRing_generic(Ring):
             sage: R.<y> = K[]
             sage: TestSuite(R).run()
 
+        Check that a stored zero over a series ring does not count
+        as a visible term, also over the ring of integers::
+
+            sage: # needs sage.rings.padics
+            sage: A.<a> = Zq(9, 10)
+            sage: S.<s> = A[[]]
+            sage: P.<t> = S[[]]
+            sage: b = S([A.zero().add_bigoh(3)])
+            sage: f = P([0, b], prec=9)
+            sage: f == f, f.valuation(), f[1][0]
+            (True, 9, O(3^3))
+            sage: (f * (1 + O(t^4))).prec()
+            5
+
         Check that category for zero ring::
 
             sage: PolynomialRing(Zmod(1), 'x').category()
@@ -274,6 +288,16 @@ class PolynomialRing_generic(Ring):
                 Polynomial_generic_dense,
             )
             self._polynomial_class = Polynomial_generic_dense
+            # A series over a nonfield need not be a discrete valuation
+            # ring. Its underlying polynomial can still store coefficients
+            # above the apparent degree. Retain the same distinction here.
+            if hasattr(type(base_ring), '_poly_ring'):
+                from sage.rings.power_series_ring import PowerSeriesRing_generic
+                if (isinstance(base_ring, PowerSeriesRing_generic)
+                        and not base_ring.is_sparse()
+                        and hasattr(base_ring._poly_ring().element_class, 'prec_degree')):
+                    from sage.rings.polynomial.polynomial_element import Polynomial_generic_dense_inexact
+                    self._polynomial_class = Polynomial_generic_dense_inexact
         self.Element = self._polynomial_class
         self.__cyclopoly_cache = {}
         self._has_singular = False

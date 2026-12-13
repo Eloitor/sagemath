@@ -149,10 +149,10 @@ cdef inline bint _keep_series_zero(object x) except -1:
     # says nothing about the precision of the stored coefficients.
     if not isinstance(x, PowerSeries):
         return False
-    if (<PowerSeries>x)._prec is not infinity.Infinity:
-        return True
     f = x.polynomial()
-    return hasattr(f, 'prec_degree') and f.prec_degree() >= 0
+    return (hasattr(f, 'prec_degree')
+            and ((<PowerSeries>x)._prec is not infinity.Infinity
+                 or f.prec_degree() >= 0))
 
 
 cdef inline bint _can_drop_zero(object x) except -1:
