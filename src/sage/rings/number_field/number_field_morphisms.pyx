@@ -755,6 +755,7 @@ cdef class CyclotomicFieldConversion(Map):
         2
     """
     cdef phi
+    cdef from_common
     cdef ratio
     cdef bint use_power_basis
 
@@ -788,6 +789,7 @@ cdef class CyclotomicFieldConversion(Map):
         Map._update_slots(self, slots)
         self.ratio = slots.get('ratio')
         self.phi = None
+        self.from_common = None
 
     cpdef Element _call_(self, x):
         """
@@ -808,6 +810,22 @@ cdef class CyclotomicFieldConversion(Map):
             sage: g = K.convert_map_from(L)
             sage: g(L(a)), copy(g)(L(a)), loads(dumps(g))(L(a))
             (a, a, a)
+
+        Two fields in a common local field may intersect without
+        either one containing the other::
+
+            sage: # needs sage.rings.padics
+            sage: from sage.rings.number_field.number_field_morphisms import CyclotomicFieldConversion
+            sage: r = Qp(37).zeta(36)
+            sage: A.<a> = CyclotomicField(12, embedding=r^3)
+            sage: B.<b> = CyclotomicField(9, embedding=r^8)
+            sage: g = CyclotomicFieldConversion(B, A)
+            sage: g(b^3) == a^8
+            True
+            sage: g(b)
+            Traceback (most recent call last):
+            ...
+            ValueError: Element b has no image in the codomain
         """
         if self.phi is None:
             from sage.rings.number_field.number_field import CyclotomicField
@@ -820,10 +838,27 @@ cdef class CyclotomicFieldConversion(Map):
                 else:
                     # Direct construction or a section saved without its ratio.
                     image = M(K(L.gen()).polynomial())
+                self.phi = L.hom([image])
             else:
-                M = CyclotomicField(K._n().lcm(L._n()))
-                image = M(L.gen())
-            self.phi = L.hom([image])
+                d = K._n().gcd(L._n())
+                k = K.coerce_embedding()
+                ell = L.coerce_embedding()
+                if (d > 2 and k is not None and ell is not None
+                        and k.codomain() is ell.codomain()):
+                    # The intersection is the d-th cyclotomic field.
+                    # Match its generator in the given common field.
+                    r = K._n() // d
+                    e = L._log_gen(k(K.gen() ** r))
+                    if e is None:
+                        raise ValueError("cannot identify the common root of unity")
+                    D = CyclotomicField(d)
+                    M = CyclotomicField(K._n())
+                    self.from_common = D.hom([L.gen() ** e])
+                    self.phi = D.hom([M.gen() ** r])
+                    self.use_power_basis = True
+                else:
+                    M = CyclotomicField(K._n().lcm(L._n()))
+                    self.phi = L.hom([M(L.gen())])
         M = self.phi.codomain()
         try:
             # For a section use the same power basis on both sides.
@@ -833,6 +868,7 @@ cdef class CyclotomicFieldConversion(Map):
                 y = x if x.parent() is M else M(x.polynomial())
             else:
                 y = M(x)
-            return self.phi.preimage(y)
+            z = self.phi.preimage(y)
+            return z if self.from_common is None else self.from_common(z)
         except ValueError:
             raise ValueError('Element {} has no image in the codomain'.format(x))
