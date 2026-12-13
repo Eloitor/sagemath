@@ -143,6 +143,14 @@ from sage.rings.polynomial.polydict cimport ETuple
 SymbolicRing = LazyImport('sage.symbolic.ring', 'SymbolicRing')
 
 
+cdef inline bint _can_drop_zero(object x) except -1:
+    # Keep stored precision when multiplying or when x is itself a
+    # coefficient of a polynomial in another variable.
+    if isinstance(x, Polynomial_generic_dense_inexact):
+        return not (<Polynomial_generic_dense_inexact>x)._coeffs
+    return not x
+
+
 cdef class Polynomial(CommutativePolynomial):
     """
     A polynomial.
@@ -211,7 +219,7 @@ cdef class Polynomial(CommutativePolynomial):
         given on input.
         """
         cdef Py_ssize_t n = len(coeffs) - 1
-        while n >= 0 and not coeffs[n]:
+        while n >= 0 and _can_drop_zero(coeffs[n]):
             del coeffs[n]
             n -= 1
         return type(self)(self._parent, coeffs, check=False)
@@ -1845,7 +1853,7 @@ cdef class Polynomial(CommutativePolynomial):
             [0 0], [3 4], [0 0]
             ]
         """
-        if not self or not right:
+        if _can_drop_zero(self) or _can_drop_zero(right):
             return self._parent.zero()
 
         cdef Polynomial _right = right
@@ -1894,7 +1902,7 @@ cdef class Polynomial(CommutativePolynomial):
         """
         cdef Polynomial pol
         cdef list x, y
-        if not self or not right:
+        if _can_drop_zero(self) or _can_drop_zero(right):
             return self._parent.zero()
         elif n < self._parent._Karatsuba_threshold:
             x = self.list(copy=False)
@@ -12128,7 +12136,7 @@ cdef class Polynomial_generic_dense(Polynomial):
             sage: parent(x._new_constant_poly(y+1, R))
             Univariate Polynomial Ring in x over Univariate Polynomial Ring in y over Rational Field
         """
-        if a:
+        if not _can_drop_zero(a):
             return self._new_c([a],P)
         return self._new_c([],P)
 
@@ -12174,7 +12182,7 @@ cdef class Polynomial_generic_dense(Polynomial):
             return False
 
         for c in self._coeffs[:-1]:
-            if c:
+            if not _can_drop_zero(c):
                 return False
         return True
 
@@ -12223,7 +12231,7 @@ cdef class Polynomial_generic_dense(Polynomial):
         """
         cdef list x = self._coeffs
         cdef Py_ssize_t n = len(x) - 1
-        while n >= 0 and not x[n]:
+        while n >= 0 and _can_drop_zero(x[n]):
             del x[n]
             n -= 1
 
@@ -12487,7 +12495,7 @@ cdef class Polynomial_generic_dense(Polynomial):
 
         - David Harvey (2006-08-06)
         """
-        if n == 0 or self.degree() < 0:
+        if n == 0 or not self._coeffs:
             return self
         if n > 0:
             output = [self.base_ring().zero()] * n
@@ -12634,13 +12642,13 @@ cdef class Polynomial_generic_dense(Polynomial):
         l = len(self._coeffs)
         if n > l:
             n = l
-        while n > 0 and not self._coeffs[n-1]:
+        while n > 0 and _can_drop_zero(self._coeffs[n-1]):
             n -= 1
         return self._new_c(self._coeffs[:n], self._parent)
 
     cdef _inplace_truncate(self, long n):
         if n < len(self._coeffs):
-            while n > 0 and not self._coeffs[n-1]:
+            while n > 0 and _can_drop_zero(self._coeffs[n-1]):
                 n -= 1
         self._coeffs = self._coeffs[:n]
         return self
@@ -12801,6 +12809,44 @@ cdef class Polynomial_generic_dense_inexact(Polynomial_generic_dense):
 
     - Xavier Caruso (2013-03)
     """
+    def __bool__(self):
+        r"""
+        Test whether a coefficient is distinguishable from zero.
+
+        TESTS::
+
+            sage: # needs sage.rings.padics
+            sage: K.<a> = Qq(9, 10)
+            sage: R.<t> = K[]
+            sage: z = K.zero().add_bigoh(3)
+            sage: f = R([z])
+            sage: bool(f), f.is_zero(), f.is_term()
+            (False, True, False)
+            sage: bool(R([1,z])), bool(R([z,1]))
+            (True, True)
+            sage: (f*(1+t)).list()
+            [O(3^3), O(3^3)]
+            sage: [(1+t).multiplication_trunc(f, n).list() for n in (1, 2, 8)]
+            [[O(3^3)], [O(3^3), O(3^3)], [O(3^3), O(3^3)]]
+            sage: (f << 2).list(), ((f << 2) >> 2).list()
+            ([0, 0, O(3^3)], [O(3^3)])
+
+        A second variable must not erase the inner coefficients::
+
+            sage: # needs sage.rings.padics
+            sage: P.<y> = R[]
+            sage: P(f)[0].list(), P([1,f]).truncate(2)[1].list()
+            ([O(3^3)], [O(3^3)])
+            sage: ((y+f)*(y+1))[1][0]
+            1 + O(3^3)
+        """
+        return not self.is_zero()
+
+    cpdef bint is_term(self) except -1:
+        # A shift requires a visible final coefficient.
+        return (len(self._coeffs) != 0 and not self._coeffs[-1].is_zero()
+                and Polynomial_generic_dense.is_term(self))
+
     cdef get_coeff_c(self, Py_ssize_t i):
         # A coefficient beyond degree() may still carry finite precision.
         if 0 <= i < len(self._coeffs):

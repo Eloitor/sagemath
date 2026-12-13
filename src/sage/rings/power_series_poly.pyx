@@ -49,6 +49,19 @@ cdef class PowerSeries_poly(PowerSeries):
             Traceback (most recent call last):
             ...
             ValueError: series has negative valuation
+
+        A polynomial indistinguishable from zero can still have
+        coefficients of finite precision, even after renaming::
+
+            sage: # needs sage.rings.padics
+            sage: K.<a> = Qq(9, 10)
+            sage: R.<t> = K[]
+            sage: S.<s> = K[[]]
+            sage: f = S(R([K.zero().add_bigoh(3)]))
+            sage: bool(f), f.is_zero(), f == f, f == 0
+            (False, True, True, True)
+            sage: f.polynomial().list(), (s*f).polynomial().list()
+            ([O(3^3)], [0, O(3^3)])
         """
         R = parent._poly_ring()
         if isinstance(f, Element):
@@ -60,7 +73,7 @@ cdef class PowerSeries_poly(PowerSeries):
                 prec = (<PowerSeries>f)._prec
                 f = R(f.polynomial())
             else:
-                if f:
+                if f or (hasattr(f, 'prec_degree') and f.prec_degree() >= 0):
                     f = R(f, check=check)
                 else:
                     f = R(None)
