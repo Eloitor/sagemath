@@ -922,9 +922,24 @@ cdef class PowerSeries_poly(PowerSeries):
             1/2*x*t^2 + 5/3*t^3
             sage: f.integral(x)
             1/2*x^2*t + 5*x*t^2
+
+        Integrating the coefficients leaves the precision in ``t`` unchanged::
+
+            sage: f = x + t + O(t^2)
+            sage: f.integral(x)
+            1/2*x^2 + x*t + O(t^2)
+            sage: f.integral(t)
+            x*t + 1/2*t^2 + O(t^3)
+            sage: f.integral(SR.var('t')).prec()                                        # needs sage.symbolic
+            3
         """
+        # Match the variable choice made by the underlying polynomial.
+        if var is not None and var != self.__f.parent().gen():
+            prec = self.prec()
+        else:
+            prec = self.prec() + 1
         return PowerSeries_poly(self._parent, self.__f.integral(var),
-                                self.prec()+1, check=False)
+                                prec, check=False)
 
     def revert(self, precision=None):
         r"""
