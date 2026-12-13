@@ -947,11 +947,11 @@ class Polynomial_padic_capped_relative_dense(Polynomial_generic_cdv, Polynomial_
 
         INPUT:
 
-        - ``degree`` -- ``None`` or integer; if specified, truncate or zero
-        pad the list of coefficients to this degree before reversing it.
-        The default uses the apparent degree returned by :meth:`degree`.
-        To include an uncertain leading coefficient, specify the degree
-        explicitly.
+        - ``degree`` -- ``None`` or a nonnegative integer. If given,
+          truncate or zero pad the coefficient list to this degree
+          before reversing. The default uses the apparent degree
+          returned by :meth:`degree`. To include an uncertain leading
+          coefficient, specify the degree explicitly.
 
         EXAMPLES::
 
@@ -999,9 +999,29 @@ class Polynomial_padic_capped_relative_dense(Polynomial_generic_cdv, Polynomial_
             [O(13^7), 1 + O(13^7)]
             sage: R.zero().reverse(2).is_zero()
             True
+
+        Validate the degree even for the zero polynomial::
+
+            sage: R.zero().reverse(1.5r)
+            Traceback (most recent call last):
+            ...
+            ValueError: degree argument must be a nonnegative integer, got 1.5
+            sage: t.reverse(-2)
+            Traceback (most recent call last):
+            ...
+            ValueError: degree argument must be a nonnegative integer, got -2
         """
-        n = self.degree() if degree is None else degree
-        if self._valbase is infinity or (degree is None and n < 0):
+        if degree is None:
+            n = self.degree()
+        else:
+            from operator import index
+            try:
+                n = index(degree)
+            except TypeError:
+                n = -1
+            if n < 0:
+                raise ValueError(f"degree argument must be a nonnegative integer, got {degree}")
+        if self._valbase is infinity or n < 0:
             return self.parent().zero()
         zzlist = self._poly.list()[:(n + 1)] + [0] * (n - self._poly.degree())
         zzlist.reverse()
