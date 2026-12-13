@@ -839,8 +839,8 @@ cdef class PowerSeries_pari(PowerSeries):
         that `g(f(x)) = x`.  This exists if and only if the valuation
         of ``self`` is exactly 1 and the coefficient of `x` is a unit.
 
-        If the optional argument ``precision`` is given, the reversion
-        is returned with this precision.  If ``f`` has infinite
+        The optional argument ``precision`` bounds the output precision,
+        which cannot exceed the input precision. If ``f`` has infinite
         precision and the argument ``precision`` is not given, then
         the reversion is returned with the default precision of
         ``f.parent()``.
@@ -938,17 +938,40 @@ cdef class PowerSeries_pari(PowerSeries):
             Traceback (most recent call last):
             ...
             PariError: domain error in serreverse: valuation != 1
+
+        An unknown quadratic coefficient also affects the inverse.
+        Keep the linear coefficient for the inversion step even if it
+        will be outside the requested prefix::
+
+            sage: (x + O(x^2)).revert(precision=5)
+            x + O(x^2)
+            sage: (x - x^2).revert(precision=1)
+            O(x^1)
+            sage: (x - x^2 + O(x^4)).revert(precision=0)
+            O(x^0)
+
+        Truncate before calling PARI to avoid unnecessary divisions
+        by the characteristic at higher orders::
+
+            sage: A.<t> = PowerSeriesRing(GF(3), implementation='pari')
+            sage: (t + t^2 + O(t^8)).revert(precision=3)
+            t + 2*t^2 + O(t^3)
         """
-        cdef PowerSeries_pari f
-        if self._prec is infinity:
-            if precision is None:
+        if precision is None or precision is infinity:
+            precision = self._prec
+            if precision is infinity:
                 precision = self._parent.default_prec()
-            f = self.add_bigoh(precision)
         else:
-            if precision is None:
-                precision = self._prec
-            f = self
-        return PowerSeries_pari(self._parent, f.g.serreverse(), precision)
+            precision = min(precision, self._prec)
+
+        # PARI needs the linear coefficient to check invertibility.
+        f = self.g
+        if precision < self._prec:
+            f = f + pari(0).Ser(self._parent.variable_name(), max(2, precision))
+        g = PowerSeries_pari(self._parent, f.serreverse())
+        if precision < g.prec():
+            return g.add_bigoh(precision)
+        return g
 
     compositional_inverse = revert
 
