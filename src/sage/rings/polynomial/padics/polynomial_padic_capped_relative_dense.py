@@ -783,12 +783,34 @@ class Polynomial_padic_capped_relative_dense(Polynomial_generic_cdv, Polynomial_
             Traceback (most recent call last):
             ...
             PrecisionError: the leading coefficient is indistinguishable from 0
+
+        Exact zero padding carries no uncertainty. It can occur in
+        the input or after reversing a polynomial::
+
+            sage: R([1, 0]).degree(secure=True)
+            0
+            sage: g = (R([0, 1]) + R.zero()).reverse(1)
+            sage: g.degree(secure=True), len(g.list()), g.degree(secure=True)
+            (0, 1, 0)
+            sage: T.reverse(0).degree(secure=True)
+            -1
+
+        A finite precision anywhere above the apparent degree still
+        makes the degree uncertain::
+
+            sage: R([1, 0, x, 0]).degree(secure=True)
+            Traceback (most recent call last):
+            ...
+            PrecisionError: the leading coefficient is indistinguishable from 0
         """
         self._normalize()
         deg = Integer(self._poly.degree())
-        if secure and deg < self.prec_degree():
-            raise PrecisionError("the leading coefficient is "
-                                 "indistinguishable from 0")
+        if secure:
+            # The coefficient cache can omit exact trailing zeros.
+            for i in range(deg + 1, len(self._relprecs)):
+                if self._relprecs[i] is not infinity:
+                    raise PrecisionError("the leading coefficient is "
+                                         "indistinguishable from 0")
         return deg
 
     def prec_degree(self):
