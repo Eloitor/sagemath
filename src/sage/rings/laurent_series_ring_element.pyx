@@ -77,6 +77,23 @@ from sage.structure.element cimport Element, AlgebraElement
 from sage.structure.richcmp cimport richcmp_not_equal, rich_to_bool
 from sage.misc.derivative import multi_derivative
 
+
+cdef inline bint _has_no_terms(LaurentSeries f) except -1:
+    """Whether addition can ignore all coefficients and use just the cutoff."""
+    if f:
+        return False
+    # In particular a p-adic O(p^r) may be stored even when f looks zero.
+    if f.base_ring().is_exact():
+        return True
+    zero = f.base_ring().zero()
+    if hasattr(zero, 'precision_absolute'):
+        limit = zero.precision_absolute()
+        for c in f.__u.list():
+            if c.precision_absolute() != limit:
+                return False
+    return True
+
+
 cdef class LaurentSeries(AlgebraElement):
     r"""
     A Laurent Series.
@@ -790,14 +807,27 @@ cdef class LaurentSeries(AlgebraElement):
             sage: R.<t> = LaurentPolynomialRing(ZZ)
             sage: sqrt(t^2) + t^-1
             t^-1 + t
+
+        A zero approximation may contribute to a sum or difference::
+
+            sage: # needs sage.rings.padics
+            sage: K = Qp(3, 10)
+            sage: L.<t> = LaurentSeriesRing(K)
+            sage: z = L([K(0, 3)], -1)
+            sage: (t^-1 + z).residue()
+            1 + O(3^3)
+            sage: (t^-2 + t^-1 - z).residue()
+            1 + O(3^3)
+            sage: (z - t^-1).residue() == 26
+            True
         """
         cdef LaurentSeries right = <LaurentSeries>right_m
         cdef long m
 
-        # 1. Special case when one or the other is 0.
-        if not right:
+        # 1. Discard only terms outside the common precision.
+        if _has_no_terms(right) or right.__n >= self.prec():
             return self.add_bigoh(right.prec())
-        if not self:
+        if _has_no_terms(self) or self.__n >= right.prec():
             return right.add_bigoh(self.prec())
 
         # 2. Align the unit parts.
@@ -833,10 +863,10 @@ cdef class LaurentSeries(AlgebraElement):
         cdef LaurentSeries right = <LaurentSeries>right_m
         cdef long m
 
-        # 1. Special case when one or the other is 0.
-        if not right:
+        # 1. Discard only terms outside the common precision.
+        if _has_no_terms(right) or right.__n >= self.prec():
             return self.add_bigoh(right.prec())
-        if not self:
+        if _has_no_terms(self) or self.__n >= right.prec():
             return -right.add_bigoh(self.prec())
 
         # 2. Align the unit parts.
@@ -879,11 +909,23 @@ cdef class LaurentSeries(AlgebraElement):
             O(t^-2)
             sage: (t^(-2)).add_bigoh(-3)
             O(t^-3)
+
+        Keep the known coefficients below the cutoff even when all
+        of them are indistinguishable from zero::
+
+            sage: # needs sage.rings.padics
+            sage: K = Qp(3, 10)
+            sage: L.<t> = LaurentSeriesRing(K)
+            sage: z = L([K(0, 3), K(0, 5)], -1)
+            sage: z.add_bigoh(0).list()
+            [O(3^3)]
+            sage: z.add_bigoh(-1).prec()
+            -1
         """
         if prec is infinity or prec >= self.prec():
             return self
         P = self._parent
-        if not self or prec < self.__n:
+        if prec <= self.__n or _has_no_terms(self):
             return type(self)(P, P._power_series_ring(0, prec=0), prec)
         u = self.__u.add_bigoh(prec - self.__n)
         return type(self)(P, u, self.__n)
