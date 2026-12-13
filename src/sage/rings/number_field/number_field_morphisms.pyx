@@ -832,7 +832,9 @@ cdef class CyclotomicFieldConversion(Map):
             K, L = self.domain(), self.codomain()
             self.use_power_basis = self.ratio is not None or K.has_coerce_map_from(L)
             if self.use_power_basis:
-                M = CyclotomicField(K._n())
+                # Even the default embedded domain must be collectable.
+                # A model with no embedding cannot be that domain.
+                M = CyclotomicField(K._n(), embedding=None)
                 if self.ratio is not None:
                     image = M.gen() ** self.ratio
                 else:
