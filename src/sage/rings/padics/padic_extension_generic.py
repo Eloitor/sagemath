@@ -212,6 +212,22 @@ class pAdicExtensionGeneric(pAdicGeneric):
             sage: OK = K.maximal_order()
             sage: R(OK.gen(1))
             a + O(5^20)
+
+        For capped-relative NTL rings the absolute precision can exceed
+        the coefficient precision cap. Preserve the unit and order on
+        returning from the fraction field::
+
+            sage: A = Zq(4, 4, names='u', implementation='NTL')
+            sage: B = Zp(2, 4).extension(polygen(ZZ)^2 - 2, names='s')
+            sage: for S, n in [(A, 32), (B, 2)]:
+            ....:     F = S.fraction_field()
+            ....:     z = S(F(n))
+            ....:     assert z.precision_absolute() == F(n).precision_absolute()
+            ....:     assert (z - S(n)).valuation() >= F(n).precision_absolute()
+            sage: B(~B.gen())
+            Traceback (most recent call last):
+            ...
+            ValueError: element has negative valuation
         """
         cat = None
         if self._implementation == 'NTL' and R == QQ:
@@ -219,6 +235,10 @@ class pAdicExtensionGeneric(pAdicGeneric):
             return None
         if isinstance(R, pAdicExtensionGeneric) and R.prime() == self.prime() and R.defining_polynomial(exact=True) == self.defining_polynomial(exact=True):
             if R.is_field() and not self.is_field():
+                if (self._implementation == 'NTL' and self._prec_type() == 'capped-rel'
+                        and R is self.fraction_field()):
+                    # The NTL constructor can copy the unit and order directly.
+                    return None
                 cat = SetsWithPartialMaps()
             elif R.category() is self.category():
                 cat = R.category()
@@ -963,7 +983,7 @@ class DefPolyConversion(Morphism):
             sage: R(K(0,10), Infinity, absprec=30)
             Traceback (most recent call last):
             ...
-            TypeError: _call_with_args() got multiple values for keyword argument 'absprec'
+            TypeError: ... got multiple values for keyword argument 'absprec'
         """
         S = self.codomain()
         Sbase = S.base_ring()
