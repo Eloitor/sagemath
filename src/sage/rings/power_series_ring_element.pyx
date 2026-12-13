@@ -2681,6 +2681,21 @@ cdef class PowerSeries(AlgebraElement):
             sage: (1 + t).log().exp()
             1 + t + O(t^10)
 
+        A precision request above the default applies to the reciprocal
+        in the logarithmic derivative as well::
+
+            sage: (1 + t).log(15)[14]
+            -1/14
+            sage: (1 + t + O(t^5)).log(15)
+            t - 1/2*t^2 + 1/3*t^3 - 1/4*t^4 + O(t^5)
+            sage: S.<s> = PowerSeriesRing(QQ, default_prec=0)
+            sage: (1 + s).log()
+            O(s^0)
+            sage: (1 + s).log(3)
+            s - 1/2*s^2 + O(s^3)
+
+        ::
+
             sage: (-1 + t + O(t^10)).log()
             Traceback (most recent call last):
             ...
@@ -2692,6 +2707,11 @@ cdef class PowerSeries(AlgebraElement):
         """
         if prec is None:
             prec = self._parent.default_prec()
+        # The reciprocal in the logarithmic derivative of an exact series
+        # would use the default precision. Keep at least the constant term.
+        order = max(1, prec)
+        if self.prec() is infinity and order > self._parent.default_prec():
+            self = self.add_bigoh(order)
 
         zero = self.parent().zero()
         const_off = zero
