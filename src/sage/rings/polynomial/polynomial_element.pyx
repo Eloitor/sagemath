@@ -2936,6 +2936,25 @@ cdef class Polynomial(CommutativePolynomial):
             [O(u^6), O(u^3), 1]
             sage: S([1, O(u^3)])._pow(2).list()
             [1, O(u^3), O(u^6)]
+
+        A modulus that looks like a power of the variable can have
+        uncertain lower terms. Keep them in the reduction::
+
+            sage: # needs sage.rings.padics
+            sage: K = Zp(3, 10)
+            sage: R.<t> = K[]
+            sage: z = K.zero().add_bigoh(3)
+            sage: m = R([z, 0, 1])
+            sage: pow(t, 2, m)[0], pow(t, 4, m)[0]
+            (O(3^3), O(3^6))
+            sage: pow(1+t, 2, m)[0], pow(t, 2, m).parent() is R
+            (1 + O(3^3), True)
+            sage: pow(R.one(), 0, R.one())
+            0
+            sage: pow(t, 2, R([0, 1, z]))
+            Traceback (most recent call last):
+            ...
+            PrecisionError: the degree of the modulus is not determined
         """
         if not isinstance(left, Polynomial):
             return NotImplemented
@@ -2946,6 +2965,16 @@ cdef class Polynomial(CommutativePolynomial):
                 right = Integer(right)
             except TypeError:
                 raise TypeError("non-integral exponents not supported")
+
+        if modulus is not None and right >= 0 and parent(modulus) == self._parent and hasattr(modulus, 'prec_degree'):
+            md = modulus.degree()
+            if _has_inexact_tail(modulus, md):
+                from sage.rings.padics.precision_error import PrecisionError
+                raise PrecisionError("the degree of the modulus is not determined")
+            if md < 0:
+                raise ZeroDivisionError("modulus must be nonzero")
+            if md == 0 and modulus.leading_coefficient().is_one():
+                return self._parent.zero()
 
         d = self.degree()
         if d <= 0 and not _has_inexact_tail(self, d):
@@ -2958,6 +2987,15 @@ cdef class Polynomial(CommutativePolynomial):
             if parent(modulus) == self._parent and \
                modulus.number_of_terms() == 1 and \
                modulus.leading_coefficient().is_one():
+                # number_of_terms ignores coefficients that compare
+                # equal to zero. A lower term can change the remainder.
+                if right and hasattr(modulus, 'prec_degree'):
+                    cap = self._parent._base.zero().precision_absolute()
+                    for j in range(modulus.degree()):
+                        if modulus[j].precision_absolute() < cap:
+                            # quo_rem over the p-adic integers may promote
+                            # to the field, but the leading term is a unit.
+                            return self._parent(power_mod(self, right, modulus))
                 return self.power_trunc(right, modulus.degree())
             return power_mod(self, right, modulus)
         if self.is_gen():   # special case x**n should be faster!
@@ -12614,10 +12652,22 @@ cdef class Polynomial_generic_dense(Polynomial):
             sage: a = 3*y + 1
             sage: a//a
             1
+
+        A dividend with no visible terms can still require reduction::
+
+            sage: A.<u> = GF(3)[[]]
+            sage: S.<t> = A[]
+            sage: f = S([0, 0, O(u^3)])
+            sage: m = S([O(u^3), 0, 1])
+            sage: q, r = f.quo_rem(m)
+            sage: q.list(), r.list()
+            ([O(u^3)], [O(u^6)])
+            sage: pow(S([0, O(u^3)]), 2, m).list()
+            [O(u^9)]
         """
         if other.is_zero():
             raise ZeroDivisionError("division by zero polynomial")
-        if self.is_zero():
+        if not (<Polynomial_generic_dense>self)._coeffs:
             return self, self
 
         R = self._parent.base_ring()
