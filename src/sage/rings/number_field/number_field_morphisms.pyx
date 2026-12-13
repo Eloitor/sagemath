@@ -703,8 +703,30 @@ cdef class CyclotomicFieldEmbedding(NumberFieldEmbedding):
             sage: h = f.section()
             sage: h(f(K.gen())) # indirect doctest
             zeta7
+
+        Use the given embedding even when the smaller field has a
+        nonstandard choice of generator::
+
+            sage: K.<a> = CyclotomicField(3, embedding=CDF.zeta(3).conjugate())
+            sage: L.<b> = CyclotomicField(12)
+            sage: f = L.coerce_map_from(K)
+            sage: f(a), f.section()(f(a)), K(f(a))
+            (-b^2, a, a)
+            sage: K(f((3*a - 1)/5)) == (3*a - 1)/5
+            True
+
+        The exponent can also come from a common local field::
+
+            sage: # needs sage.rings.padics
+            sage: r = Qp(13).zeta(12)
+            sage: A.<u> = CyclotomicField(3, embedding=r^4)
+            sage: B = CyclotomicField(12, embedding=r^5)
+            sage: A(B(u)) == u
+            True
         """
-        return CyclotomicFieldConversion(self.codomain(), self.domain())
+        cdef CyclotomicFieldConversion g = CyclotomicFieldConversion(self.codomain(), self.domain())
+        g.ratio = self.ratio
+        return g
 
 cdef class CyclotomicFieldConversion(Map):
     r"""
@@ -732,8 +754,9 @@ cdef class CyclotomicFieldConversion(Map):
         sage: K1(K(2)) # indirect doctest
         2
     """
-    cdef ambient_field
     cdef phi
+    cdef ratio
+    cdef bint use_power_basis
 
     def __init__(self, K, L):
         """
@@ -747,14 +770,24 @@ cdef class CyclotomicFieldConversion(Map):
             sage: K(b^3) # indirect doctest
             a
         """
-        from sage.rings.number_field.number_field import CyclotomicField
-        n1 = K._n()
-        n2 = L._n()
-        n3 = n1.lcm(n2)
-        M = CyclotomicField(n3)
-        self.ambient_field = M
-        self.phi = L.hom([M.gen()**(n3//n2)])
         Map.__init__(self, K, L)
+        self.ratio = None
+
+    cdef dict _extra_slots(self):
+        """
+        Preserve the exponent when copying or pickling the conversion.
+        """
+        slots = Map._extra_slots(self)
+        slots['ratio'] = self.ratio
+        return slots
+
+    cdef _update_slots(self, dict slots):
+        """
+        Older pickles only contain the underlying map data.
+        """
+        Map._update_slots(self, slots)
+        self.ratio = slots.get('ratio')
+        self.phi = None
 
     cpdef Element _call_(self, x):
         """
@@ -767,9 +800,39 @@ cdef class CyclotomicFieldConversion(Map):
             sage: L.<b> = CyclotomicField(21)
             sage: K(b^3) # indirect doctest
             a
+
+        Public conversion maps are copies of internal maps::
+
+            sage: K.<a> = CyclotomicField(5, embedding=CDF.zeta(5)^2)
+            sage: L = CyclotomicField(15)
+            sage: g = K.convert_map_from(L)
+            sage: g(L(a)), copy(g)(L(a)), loads(dumps(g))(L(a))
+            (a, a, a)
         """
-        M = self.ambient_field
+        if self.phi is None:
+            from sage.rings.number_field.number_field import CyclotomicField
+            K, L = self.domain(), self.codomain()
+            self.use_power_basis = self.ratio is not None or K.has_coerce_map_from(L)
+            if self.use_power_basis:
+                M = CyclotomicField(K._n())
+                if self.ratio is not None:
+                    image = M.gen() ** self.ratio
+                else:
+                    # Direct construction or a section saved without its ratio.
+                    image = M(K(L.gen()).polynomial())
+            else:
+                M = CyclotomicField(K._n().lcm(L._n()))
+                image = M(L.gen())
+            self.phi = L.hom([image])
+        M = self.phi.codomain()
         try:
-            return self.phi.preimage(M(x))
+            # For a section use the same power basis on both sides.
+            # The standard model avoids retaining a custom domain in
+            # the cached preimage data of an internal conversion map.
+            if self.use_power_basis:
+                y = x if x.parent() is M else M(x.polynomial())
+            else:
+                y = M(x)
+            return self.phi.preimage(y)
         except ValueError:
             raise ValueError('Element {} has no image in the codomain'.format(x))
