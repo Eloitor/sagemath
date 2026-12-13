@@ -29,6 +29,25 @@ import sage.misc.latex as latex
 import sage.misc.superseded
 
 
+cdef inline bint _can_skip_zero(object numerator) except -1:
+    # Zero in the available precision can still carry information.
+    # Do not expand a sparse polynomial or test just the outer
+    # precision of a series coefficient.
+    if not numerator.is_zero():
+        return False
+    degree = getattr(numerator, 'prec_degree', None)
+    if degree is not None and degree() >= 0:
+        return False
+    # At an absolute cap even the missing constant term has finite
+    # precision. Its denominator can cost one or more digits.
+    from sage.rings.polynomial.polynomial_element import Polynomial
+    if isinstance(numerator, Polynomial):
+        R = numerator.base_ring()
+        if hasattr(R, 'is_capped_absolute') and R.is_capped_absolute():
+            return False
+    return True
+
+
 cdef class FractionFieldElement(FieldElement):
     """
     EXAMPLES::
@@ -610,15 +629,42 @@ cdef class FractionFieldElement(FieldElement):
             sage: K.<t> = Frac(GF(7)['t'])
             sage: t - 1/t # indirect doctest
             (t^2 + 6)/t
+
+        A zero numerator known to finite precision affects either order
+        of addition, despite being indistinguishable from zero::
+
+            sage: # needs sage.rings.padics
+            sage: K = Qp(3, 10)
+            sage: R.<x> = K[]
+            sage: L = R.fraction_field()
+            sage: q = L(R([K(0, 3)]), x)
+            sage: q.is_zero()
+            True
+            sage: ((q + 1).numerator()[0], (1 + q).numerator()[0])
+            (O(3^3), O(3^3))
+            sage: (1 + q)(1)
+            1 + O(3^3)
+
+        At an absolute cap the empty list also represents a finite
+        error. Dividing by 3 costs one digit in both storage formats::
+
+            sage: # needs sage.rings.padics
+            sage: K = ZpCA(3, 10)
+            sage: for sparse in (False, True):
+            ....:     R = PolynomialRing(K, 't', sparse=sparse)
+            ....:     q = R.fraction_field()(R([K(0, 10)]), R(3))
+            ....:     print((1 + q)(1), 1 + q(1))
+            1 + O(3^9) 1 + O(3^9)
+            1 + O(3^9) 1 + O(3^9)
         """
         rnum = self._numerator
         rden = self._denominator
         snum = (<FractionFieldElement> right)._numerator
         sden = (<FractionFieldElement> right)._denominator
 
-        if (rnum.is_zero()):
+        if _can_skip_zero(rnum):
             return <FractionFieldElement> right
-        if (snum.is_zero()):
+        if _can_skip_zero(snum):
             return self
 
         if self._parent.is_exact():
@@ -683,13 +729,26 @@ cdef class FractionFieldElement(FieldElement):
             sage: b = 3/t
             sage: a * b # indirect doctest
             3/(t + 1)
+
+        Multiplication must retain the uncertainty in a numerator::
+
+            sage: # needs sage.rings.padics
+            sage: K = Qp(3, 10)
+            sage: R.<x> = K[]
+            sage: L = R.fraction_field()
+            sage: q = L(R([K(0, 3)]), x)
+            sage: h = L(x + 1, x)
+            sage: (q*h).numerator().list(), (h*q).numerator().list()
+            ([O(3^3), O(3^3)], [O(3^3), O(3^3)])
+            sage: (q*h).numerator()[1], (q/h).numerator()[1]
+            (O(3^3), O(3^3))
         """
         rnum = self._numerator
         rden = self._denominator
         snum = (<FractionFieldElement> right)._numerator
         sden = (<FractionFieldElement> right)._denominator
 
-        if (rnum.is_zero() or snum.is_zero()):
+        if _can_skip_zero(rnum) or _can_skip_zero(snum):
             return self._parent.zero()
 
         if self._parent.is_exact():
