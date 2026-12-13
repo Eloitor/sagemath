@@ -565,8 +565,11 @@ cdef _cyclotomic_exponents(L, x, order):
     precision of the supplied embeddings.
     """
     ell = L.coerce_embedding()
-    if (ell is not None and ell.codomain() is x.parent()
-            and hasattr(x, 'precision_absolute')):
+    if (ell is not None and hasattr(x, 'precision_absolute')
+            and ell.codomain().has_coerce_map_from(x.parent())):
+        # Compare in the ambient field of the target. It can be a
+        # proper extension of the field containing the source root.
+        x = ell.codomain().coerce(x)
         step = L._n() // order
         root = ell(L.gen()) ** step
         power = root.parent().one()
@@ -578,6 +581,21 @@ cdef _cyclotomic_exponents(L, x, order):
         return matches
     e = L._log_gen(x)
     return [] if e is None else [e]
+
+
+def _unique_cyclotomic_exponent(L, x, order):
+    """
+    Return the exponent of the unique compatible primitive root.
+
+    Both forward coercion paths require a unique generator image.
+    """
+    exponents = _cyclotomic_exponents(L, x, order)
+    if not exponents:
+        raise ValueError("cannot identify the primitive root of unity")
+    if len(exponents) != 1:
+        from sage.rings.padics.precision_error import PrecisionError
+        raise PrecisionError("cannot distinguish the primitive roots at this precision")
+    return exponents[0]
 
 
 cdef class CyclotomicFieldEmbedding(NumberFieldEmbedding):
@@ -665,13 +683,7 @@ cdef class CyclotomicFieldEmbedding(NumberFieldEmbedding):
         Ln = L._n()
         if not Kn.divides(Ln):
             raise TypeError("The zeta_order of the new field must be a multiple of the zeta_order of the original.")
-        exponents = _cyclotomic_exponents(L, K.coerce_embedding()(K.gen()), Kn)
-        if not exponents:
-            raise ValueError("cannot identify the primitive root of unity")
-        if len(exponents) != 1:
-            from sage.rings.padics.precision_error import PrecisionError
-            raise PrecisionError("cannot distinguish the primitive roots at this precision")
-        self.ratio = exponents[0]
+        self.ratio = _unique_cyclotomic_exponent(L, K.coerce_embedding()(K.gen()), Kn)
         self._gen_image = L.gen() ** self.ratio
 
     cdef dict _extra_slots(self):

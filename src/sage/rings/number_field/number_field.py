@@ -11283,6 +11283,34 @@ class NumberField_cyclotomic(NumberField_absolute, sage.rings.abc.NumberField_cy
               To:   Cyclotomic Field of order 15 and degree 8
               Defn: zeta6 -> -zeta15^5
 
+        The two local parents can differ. Compare in the larger one::
+
+            sage: # needs sage.rings.padics
+            sage: K = Qp(7, 8)
+            sage: F.<w> = Qq(49, 8)
+            sage: r = K.zeta(3)
+            sage: A.<a> = CyclotomicField(3, embedding=F(r))
+            sage: B.<b> = CyclotomicField(3, embedding=r^2)
+            sage: A(b) == a^2
+            True
+
+        A primitive sixth root can reduce to -1. Both conjugates fit,
+        so the residue alone cannot determine a coercion::
+
+            sage: # needs sage.rings.padics
+            sage: K = Qp(3, 8)
+            sage: x = polygen(K)
+            sage: T.<t> = K.extension(x^2 + 3*x + 3)
+            sage: A.<a> = CyclotomicField(3, embedding=1+t)
+            sage: B.<b> = CyclotomicField(6, embedding=(-1-t).add_bigoh(1))
+            sage: A(b)
+            Traceback (most recent call last):
+            ...
+            PrecisionError: cannot distinguish the primitive roots at this precision
+            sage: C.<c> = CyclotomicField(6, embedding=-1-t)
+            sage: A(c) == -a
+            True
+
         Check transitivity of coercion embeddings (:issue:`20513`)::
 
             sage: K60.<zeta60> = CyclotomicField(60)
@@ -11310,7 +11338,9 @@ class NumberField_cyclotomic(NumberField_absolute, sage.rings.abc.NumberField_cy
                 # see #12632
                 return number_field_morphisms.NumberFieldEmbedding(K, self, -self.gen())
             if Kn % 4 == 2 and (Kn//2).divides(n):
-                e = self._log_gen(ambient_field(-K.gen()))
+                # If b has order 2m with m odd, -b has exact order m.
+                e = number_field_morphisms._unique_cyclotomic_exponent(
+                    self, ambient_field(-K.gen()), Kn // 2)
                 return number_field_morphisms.NumberFieldEmbedding(K, self, -self.gen() ** e)
             return None
 
