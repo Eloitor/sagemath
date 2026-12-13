@@ -11334,6 +11334,13 @@ class NumberField_cyclotomic(NumberField_absolute, sage.rings.abc.NumberField_cy
 
         EXAMPLES::
 
+            sage: A.<a> = CyclotomicField(1)
+            sage: B.<b> = CyclotomicField(1)
+            sage: A(b), A(3*b + 4)
+            (1, 7)
+            sage: A._log_gen(CDF(-1)) is None
+            True
+
             sage: K.<a> = CyclotomicField(5)
             sage: K._log_gen(CDF(a))
             1
@@ -11397,6 +11404,10 @@ class NumberField_cyclotomic(NumberField_absolute, sage.rings.abc.NumberField_cy
             return
 
         n = self._n()
+        if n == 1:
+            # The only power is 1. Its argument is zero, so it cannot
+            # serve as the denominator in the angle calculation below.
+            return ZZ.zero() if x == gen else None
         if CDF.has_coerce_map_from(Y):
             x = CDF(x)
             gen = CDF(gen)
