@@ -249,6 +249,27 @@ cdef class PowerSeries_poly(PowerSeries):
             ...
             ValueError: Cannot substitute this value
 
+        For a p-adic argument, the unspecified tail is assumed to have
+        integral coefficients. Both the known coefficients and the
+        tail can limit the precision in the target uniformizer::
+
+            sage: # needs sage.rings.padics
+            sage: K = Qp(3, 12)
+            sage: S.<u> = PowerSeriesRing(K)
+            sage: z = K.zero().add_bigoh(2)
+            sage: S([1, z], prec=8)(K(3))
+            1 + O(3^3)
+            sage: S([z], prec=8)(K(0))
+            O(3^2)
+            sage: S([1, 0, 3], prec=3)(K(3))
+            1 + O(3^3)
+            sage: R.<x> = K[]
+            sage: L.<w> = K.extension(x^2 - 3)
+            sage: S([1], prec=8)(w)
+            1 + O(w^8)
+            sage: S.change_ring(L)([1], prec=4)(K(3))
+            1 + O(w^8)
+
         To substitute a value it must have valuation at least 1::
 
             sage: f(0)
@@ -330,9 +351,24 @@ cdef class PowerSeries_poly(PowerSeries):
         Q = a.parent()
 
         from sage.rings.padics.padic_generic import pAdicGeneric
-        padic = isinstance(Q, pAdicGeneric)
-        if padic:
-            p = Q.prime()
+        if isinstance(Q, pAdicGeneric):
+            # Evaluate all stored coefficients, even for an apparently
+            # constant series. Bound the unknown tail in the common
+            # parent, where valuation counts powers of its uniformizer.
+            from sage.structure.element import canonical_coercion
+            try:
+                _, b = canonical_coercion(P.base_ring().zero(), a)
+            except TypeError:
+                raise ValueError("Cannot substitute this value")
+            if not isinstance(b.parent(), pAdicGeneric):
+                raise ValueError("Cannot substitute this value")
+            t = b.valuation()
+            if t <= 0:
+                raise ValueError("Can only substitute elements of positive valuation")
+            value = self.__f(b, *x[1:])
+            if t == infinity and s > 0:
+                return value
+            return value.add_bigoh(s*t if s else 0)
 
         try:
             t = a.valuation()
@@ -358,11 +394,7 @@ cdef class PowerSeries_poly(PowerSeries):
 
         r = (self - self[0]).valuation()
         if r == s:                 # self is constant + O(x^s)
-            if padic:
-                from sage.rings.big_oh import O
-                return self[0] + O(p**(s*t))
-            else:
-                return P(self[0]).add_bigoh(s*t)
+            return P(self[0]).add_bigoh(s*t)
 
         try:
             u = a.prec()
