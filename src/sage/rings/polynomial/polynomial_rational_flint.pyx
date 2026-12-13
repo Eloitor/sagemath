@@ -487,6 +487,24 @@ cdef class Polynomial_rational_flint(Polynomial):
             True
             sage: (t^2 - t)(-a) == ZZ(a)^2 + ZZ(a)
             True
+
+        Large inputs follow the same rules as small ones for subclasses
+        of both the argument and the polynomial::
+
+            sage: class Tagged(int):
+            ....:     def _integer_(self, R):
+            ....:         return R(43)
+            sage: t(Tagged(a)) == a
+            True
+            sage: class Twice(type(t)):
+            ....:     def __call__(self, x):
+            ....:         return 2 * super().__call__(x)
+            sage: s = Twice(t.parent(), t)
+            sage: s(-a) == -2*a
+            True
+
+        Ball arithmetic::
+
             sage: (t/3)(RealBallField(100)(1))
             [0.33333333333333333333333333333...]
             sage: (t/3)(ComplexBallField(10)(1+i))                                      # needs sage.symbolic
@@ -537,7 +555,9 @@ cdef class Polynomial_rational_flint(Polynomial):
                 # integers can use the arbitrary-precision Integer path.
                 value = PyLong_AsLongAndOverflow(a, &overflow)
                 if overflow:
-                    return self(ZZ(a))
+                    # Preserve the stored int value and avoid calling a
+                    # subclass override of __call__ a second time.
+                    return Polynomial_rational_flint.__call__(self, Integer(a))
                 r = Rational.__new__(Rational)
                 sig_str("FLINT exception")
                 fmpz_init(tmpfz)
