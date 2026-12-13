@@ -615,6 +615,13 @@ cdef class Dist(ModuleElement):
             Traceback (most recent call last):
             ...
             ValueError: not enough moments
+
+        Multiplying by an exact zero gives all the zero moments::
+
+            sage: (D([1]*4) * K.zero()).specialize()
+            (0, 0, 0)
+            sage: (K.zero() * D([1]*3).specialize()).moment(2)
+            0
         """
         # self.normalize() # This method should not change self
         k = self.parent()._k
@@ -1000,8 +1007,9 @@ cdef class Dist_vector(Dist):
             ans._moments = self._moments * right
             ans.ordp = self.ordp
         elif right.valuation(p) == Infinity:
-            ans._moments = self.parent().approx_module(0)([])
-            ans.ordp += self.precision_relative()
+            # An empty vector can also represent an unknown integral
+            # tail. Record the exact zero explicitly, including for Sym^k.
+            return self.parent()(0)
         else:
             try:
                 v, u = right.val_unit(p)
