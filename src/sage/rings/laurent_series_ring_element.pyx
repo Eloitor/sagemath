@@ -2013,12 +2013,40 @@ cdef class LaurentSeries(AlgebraElement):
             sage: L.<x> = LaurentSeriesRing(QQ, implementation='pari')                  # needs sage.libs.pari
             sage: (x + O(x^3)).power_series()                                           # needs sage.libs.pari
             x + O(x^3)
+
+        An approximation to zero may still have a pole. Only discard
+        negative coefficients known to the precision of the base zero::
+
+            sage: # needs sage.rings.padics
+            sage: K = Qp(3, 10)
+            sage: L.<t> = LaurentSeriesRing(K)
+            sage: z = K(0, 3)
+            sage: L([z], -1).power_series()
+            Traceback (most recent call last):
+            ...
+            PrecisionError: cannot rule out a pole
+            sage: L([0, z], -1).power_series().list()
+            [O(3^3)]
+            sage: L([0, 0], -2).power_series()
+            0
         """
         if self.__n < 0:
-            if self.__u.is_zero() and self.__u.prec() >= - self.__n:
-                return self.__u >> (- self.__n)
-            else:
+            k = -int(self.__n)
+            if not self.__u.is_zero() or self.__u.prec() < k:
                 raise TypeError("self is not a power series")
+            # Lookup beyond the apparent degree may hide stored errors.
+            # Check only the negative exponents and keep any remaining
+            # uncertainties at their original exponents.
+            zero = self.base_ring().zero()
+            if not self.base_ring().is_exact() and hasattr(zero, 'precision_absolute'):
+                limit = zero.precision_absolute()
+                coeffs = self.__u.list()
+                for c in coeffs[:k]:
+                    if c.precision_absolute() != limit:
+                        from sage.rings.padics.precision_error import PrecisionError
+                        raise PrecisionError("cannot rule out a pole")
+                return self.__u.parent()(coeffs[k:], prec=self.__u.prec() - k)
+            return self.__u >> k
         return self.__u << self.__n
 
     def inverse(self):
