@@ -335,7 +335,7 @@ cdef class ntl_ZZ_p():
 
     def __int__(self):
         """
-        Return ``self`` as an int.
+        Return the least nonnegative representative as a Python ``int``.
 
         EXAMPLES::
 
@@ -344,8 +344,18 @@ cdef class ntl_ZZ_p():
             3
             sage: type(x.__int__())
             <... 'int'>
+
+        The representative may exceed the range of a C integer::
+
+            sage: int(ntl.ZZ_p(-1, 31^7))
+            27512614110
+            sage: x = ntl.ZZ_p(2^100 + 3, 2^101)
+            sage: int(x) == 2^100 + 3
+            True
+            sage: type(int(x)) is int
+            True
         """
-        return self.get_as_int()
+        return int(self._integer_())
 
     cdef int get_as_int(ntl_ZZ_p self) noexcept:
         r"""
