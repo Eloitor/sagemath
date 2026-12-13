@@ -557,6 +557,26 @@ class Polynomial_padic_capped_relative_dense(Polynomial_generic_cdv, Polynomial_
         answer._reduce_poly()
         return answer
 
+    def _mul_trunc_(self, right, n):
+        r"""
+        Multiply modulo the ``n``-th power of the variable.
+
+        TESTS::
+
+            sage: K = Qp(3, 10)
+            sage: R.<t> = K[]
+            sage: z = K(0).add_bigoh(3)
+            sage: f = R([1, z])
+            sage: f.multiplication_trunc(f, 3).list()
+            [1 + O(3^10), O(3^3), O(3^6)]
+            sage: R([z]).multiplication_trunc(f, 8).list()
+            [O(3^3), O(3^6)]
+        """
+        # The generic short product drops trailing coefficients that
+        # compare equal to zero. Use the precision-aware product even
+        # when one of the inputs is indistinguishable from zero.
+        return (self[:n] * right[:n])[:n]
+
     def _lmul_(self, right):
         return self._rmul_(right)
 
