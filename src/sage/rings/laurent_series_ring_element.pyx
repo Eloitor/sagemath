@@ -1716,11 +1716,19 @@ cdef class LaurentSeries(AlgebraElement):
             True
             sage: (2*t^-4).is_square()
             False
+
+        An error term can be the square of a series of smaller order::
+
+            sage: L.<t> = LaurentSeriesRing(QQ)
+            sage: O(t^4).is_square(root=True)
+            (True, O(t^2))
+            sage: O(t^5).sqrt()
+            O(t^3)
         """
         # Case 1: Handle Zero
         if self.is_zero():
             if root:
-                return True, self
+                return True, self.nth_root(2)
             return True
 
         # Case 2: Valuation must be even
@@ -1924,9 +1932,10 @@ cdef class LaurentSeries(AlgebraElement):
 
         - ``n`` -- integer
 
-        - ``prec`` -- integer (optional); precision of the result. Though, if
-          this series has finite precision, then the result cannot have larger
-          precision.
+        - ``prec`` -- integer (optional); absolute cutoff in the result.
+          By default, use the precision of the unit part, or the default
+          precision of the parent for an exact input. If the valuation
+          is negative, the absolute precision can increase.
 
         EXAMPLES::
 
@@ -1939,26 +1948,69 @@ cdef class LaurentSeries(AlgebraElement):
             sage: j = j_invariant_qexp()
             sage: q = j.parent().gen()
             sage: j(q^3).nth_root(3)
-            q^-1 + 248*q^2 + 4124*q^5 + ... + O(q^29)
+            q^-1 + 248*q^2 + 4124*q^5 + ... + O(q^32)
             sage: (j(q^2) - 1728).nth_root(2)
-            q^-1 - 492*q - 22590*q^3 - ... + O(q^19)
-        """
-        if prec is None:
-            prec = self.prec()
-            if prec is infinity:
-                prec = self.parent().default_prec()
-        else:
-            prec = min(self.prec(), prec)
+            q^-1 - 492*q - 22590*q^3 - ... + O(q^21)
 
+        Even when the input cutoff is negative, the unit part can be
+        known to several terms. A requested cutoff applies after shifting::
+
+            sage: f = x^-4 + x^-3 + O(x^-2)
+            sage: f.nth_root(2)
+            x^-2 + 1/2*x^-1 + O(1)
+            sage: f.nth_root(2, prec=-1)
+            x^-2 + O(x^-1)
+            sage: (x^4 + x^5 + O(x^8)).nth_root(2, prec=3)
+            x^2 + O(x^3)
+            sage: (x^4 + x^5 + O(x^8)).nth_root(2, prec=1)
+            O(x^1)
+            sage: (2*x^6).nth_root(2, prec=1)
+            Traceback (most recent call last):
+            ...
+            ValueError: not a perfect 2nd power
+
+        Over a domain, the possible roots of an error term of order
+        ``m`` have order at least `\lceil m/n \rceil`::
+
+            sage: R.zero().nth_root(3)
+            0
+            sage: O(x^-5).nth_root(3)
+            O(x^-1)
+            sage: O(x^7).nth_root(3, prec=2)
+            O(x^2)
+        """
         if n <= 0:
             raise ValueError('n must be positive')
+        if n == 1:
+            return self if prec is None else self.add_bigoh(prec)
+
+        if self.is_zero():
+            m = self.prec()
+            if m is infinity:
+                return self
+            base = self.base_ring()
+            if not base.is_exact() or not base.is_integral_domain():
+                raise NotImplementedError("a zero tail requires an exact integral domain")
+            bound = (m + n - 1) // n
+            return self._parent.zero().add_bigoh(bound if prec is None else min(prec, bound))
 
         i = self.valuation()
         if i % n:
             raise ValueError('valuation must be divisible by n')
 
-        q = self.__u.nth_root(n, prec)
-        return type(self)(self._parent, q + self.parent()(0).O(prec), i // n)
+        # If f = x^(n*k) u, the root is x^k times a root of u.
+        # Translate the absolute cutoff to a length for the unit part.
+        k = i // n
+        length = self.__u.prec()
+        if prec is not None:
+            length = min(length, prec - k)
+        if length is infinity:
+            length = self.parent().default_prec()
+        # Check that a root exists even for an empty prefix.
+        q = self.__u.nth_root(n, max(1, length))
+        if length <= 0:
+            return self._parent.zero().add_bigoh(k + length)
+        return type(self)(self._parent, q.add_bigoh(length), k)
 
     def power_series(self):
         """
