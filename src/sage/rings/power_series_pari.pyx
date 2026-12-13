@@ -165,8 +165,16 @@ cdef list _uncertain_coefficients(pari_gen g, R):
 
 
 cdef bint _has_padic_zero_ball(PowerSeries_pari f) except -1:
-    """Check for a stored inexact zero in a finite p-adic series."""
-    if typ(f.g.g) != t_SER:
+    """Check for a stored inexact zero in a p-adic series or polynomial."""
+    if typ(f.g.g) == t_POL:
+        if lg(f.g.g) <= 3 or varn(f.g.g) != get_var(f._parent.variable_name()):
+            return False
+        from sage.rings.padics.padic_base_generic import pAdicBaseGeneric
+        K = f.base_ring()
+        if not (isinstance(K, pAdicBaseGeneric)
+                and (K.is_capped_relative() or K.is_capped_absolute())):
+            return False
+    elif typ(f.g.g) != t_SER:
         return False
     from sage.rings.padics.padic_generic import pAdicGeneric
     if isinstance(f.base_ring(), pAdicGeneric):
@@ -178,13 +186,21 @@ cdef bint _has_padic_zero_ball(PowerSeries_pari f) except -1:
 
 cdef PowerSeries_pari _inverse_prefix(PowerSeries_pari f, length):
     """Invert a unit with stored p-adic errors through its given prefix."""
-    b = f.g.Vec()
-    length = min(length, len(b))
+    if typ(f.g.g) == t_POL:
+        # Vec starts at the highest degree for a polynomial.
+        b = f.g.Vecrev()
+        if length is infinity:
+            length = f._parent.default_prec()
+        if not length:
+            return construct_from_pari(f._parent, pari(0).Ser(f.g.variable(), 0))
+    else:
+        b = f.g.Vec()
+        length = min(length, len(b))
     u = ~b[0]
     coeffs = [u]
     for j in range(1, length):
         total = pari(0)
-        for i in range(1, j + 1):
+        for i in range(1, min(j + 1, len(b))):
             total += b[i] * coeffs[j - i]
         coeffs.append(-u * total)
     return construct_from_pari(f._parent, pari(coeffs).Ser(f.g.variable(), length))
@@ -748,6 +764,18 @@ cdef class PowerSeries_pari(PowerSeries):
             sage: g = A([1, K(0, 2)], prec=2)                                           # needs sage.rings.padics
             sage: (~g)[1], (1/g)[1], (g^(-1))[1]                                        # needs sage.rings.padics
             (O(3^2), O(3^2), O(3^2))
+
+        The same coefficient can occur in a polynomial. Its denominator
+        can compare equal to one without being known to be one::
+
+            sage: S = PowerSeriesRing(K, 't', default_prec=4, implementation='pari')    # needs sage.rings.padics
+            sage: f = S([1, K(0, 2)])                                                  # needs sage.rings.padics
+            sage: (~f).prec(), (~f)[1], (~f)[3]                                         # needs sage.rings.padics
+            (4, O(3^2), O(3^6))
+            sage: (f^(-2))[1] == -18                                                    # needs sage.rings.padics
+            True
+            sage: (S.gen()/f).prec(), (S.gen()/f)[2]                                    # needs sage.rings.padics
+            (4, O(3^2))
         """
         if _has_padic_zero_ball(self) and self[0].is_unit():
             return _inverse_prefix(self, self._prec)
@@ -801,7 +829,7 @@ cdef class PowerSeries_pari(PowerSeries):
             from sage.rings.integer import Integer
             from sage.arith.power import generic_power
             if isinstance(n, (int, Integer)):
-                if n > 2:
+                if n > 2 and typ(self.g.g) == t_SER:
                     return generic_power(self, n)
                 if n < 0 and self[0].is_unit():
                     return generic_power(~self, -n)
@@ -973,6 +1001,14 @@ cdef class PowerSeries_pari(PowerSeries):
             length = right.prec()
             if typ(self.g.g) == t_SER:
                 length = min(length, self._prec - valp(self.g.g))
+            if length is infinity:
+                # The default is an absolute cutoff, even for a numerator
+                # of positive order. Preserve an exact zero numerator.
+                if ((typ(self.g.g) == t_INT and not self.g)
+                        or (typ(self.g.g) == t_POL and lg(self.g.g) == 2)):
+                    return self
+                out = self._mul_(_inverse_prefix(right, length))
+                return out.add_bigoh(self._parent.default_prec())
             if length:
                 return self._mul_(_inverse_prefix(right, length))
         if (typ(self.g.g) == t_SER and not self.g
