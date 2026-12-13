@@ -1896,6 +1896,29 @@ cdef class pAdicZZpXCRElement(pAdicZZpXElement):
             sage: W(0)^0 == W(1)
             True
 
+        As with inversion, a negative integer power of a nonzero ring
+        element belongs to the fraction field, even for a unit::
+
+            sage: K = W.fraction_field()
+            sage: (w^(-1)).parent() is K
+            True
+            sage: (w^(-1) >> 1).valuation()
+            -2
+            sage: W(w^(-1))
+            Traceback (most recent call last):
+            ...
+            ValueError: element has negative valuation
+            sage: ((1 + w)^int(-2)).parent() is K
+            True
+            sage: w^(-5) * w^5 == K.one()
+            True
+            sage: A = Zq(4, 8, names='u', implementation='NTL')
+            sage: a = A.uniformizer()
+            sage: (a^(-1)).parent() is A.fraction_field()
+            True
+            sage: a^(-1) * a == 1
+            True
+
         The value returned from ``0^0`` should belong to our ring::
 
             sage: R = Zp(5,5)
@@ -1949,6 +1972,8 @@ cdef class pAdicZZpXCRElement(pAdicZZpXElement):
             _right = Integer(_right)
         if isinstance(_right, Integer):
             right = <Integer> _right
+            if right < 0 and not self.prime_pow.in_field:
+                return (~self) ** (-right)
             if right == 0:
                 # return 1 to maximum precision
                 ans = self._new_c(self.prime_pow.ram_prec_cap)
