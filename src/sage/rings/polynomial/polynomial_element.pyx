@@ -143,6 +143,18 @@ from sage.rings.polynomial.polydict cimport ETuple
 SymbolicRing = LazyImport('sage.symbolic.ring', 'SymbolicRing')
 
 
+cdef inline bint _has_inexact_tail(Polynomial f, d) except -1:
+    # A polynomial of apparent degree d can store coefficients beyond
+    # d, including the constant term when d = -1. Ignore exact padding.
+    if not hasattr(f, 'prec_degree'):
+        return False
+    cdef Py_ssize_t i
+    for i in range(d + 1, f.prec_degree() + 1):
+        if f[i].precision_absolute() is not infinity.Infinity:
+            return True
+    return False
+
+
 cdef class Polynomial(CommutativePolynomial):
     """
     A polynomial.
@@ -2894,6 +2906,36 @@ cdef class Polynomial(CommutativePolynomial):
             sage: K.<T> = k[]
             sage: (T*y)^21
             T^21
+
+        A polynomial need not be constant even if its degree appears
+        to be zero. The same applies to a polynomial of degree -1::
+
+            sage: # needs sage.rings.padics
+            sage: K = Qp(3, 10)
+            sage: R.<t> = K[]
+            sage: z = K(0).add_bigoh(3)
+            sage: f = R([1, z])
+            sage: (f^2).list()
+            [1 + O(3^10), O(3^3), O(3^6)]
+            sage: (R([z])^2).list()
+            [O(3^6)]
+            sage: pow(f, 2, t^2).list()
+            [1 + O(3^10), O(3^3)]
+            sage: S.<s> = Zp(3, 10)[]
+            sage: pow(S([1, z]), 0, s^2).parent() is S
+            True
+
+        Equality with the generator also depends on precision::
+
+            sage: A.<u> = GF(3)[[]]
+            sage: S.<x> = A[]
+            sage: g = S([O(u^3), 1])
+            sage: g == x
+            True
+            sage: g._pow(2).list()
+            [O(u^6), O(u^3), 1]
+            sage: S([1, O(u^3)])._pow(2).list()
+            [1, O(u^3), O(u^6)]
         """
         if not isinstance(left, Polynomial):
             return NotImplemented
@@ -2906,15 +2948,14 @@ cdef class Polynomial(CommutativePolynomial):
                 raise TypeError("non-integral exponents not supported")
 
         d = self.degree()
-        if d == -1:
-            return self._parent(self._parent._base.zero() ** right)
-        elif d == 0:
+        if d <= 0 and not _has_inexact_tail(self, d):
+            if d == -1:
+                return self._parent(self._parent._base.zero() ** right)
             return self._parent(self.get_unsafe(0) ** right)
         if right < 0:
             return (~self)**(-right)
         if modulus:
-            if right > 0 and \
-               parent(modulus) == self._parent and \
+            if parent(modulus) == self._parent and \
                modulus.number_of_terms() == 1 and \
                modulus.leading_coefficient().is_one():
                 return self.power_trunc(right, modulus.degree())
@@ -3014,6 +3055,17 @@ cdef class Polynomial(CommutativePolynomial):
             0
             sage: y.power_trunc(2**64 - 1, 2)
             0
+
+        Agreement to the available precision does not prove idempotence::
+
+            sage: # needs sage.rings.padics
+            sage: K.<a> = Qq(9, 10)
+            sage: R.<t> = K[]
+            sage: f = R([1, K(0).add_bigoh(3)])
+            sage: f*f == f
+            True
+            sage: f.power_trunc(4, 5).list()
+            [1 + O(3^10), O(3^3), O(3^6), O(3^9), O(3^12)]
         """
         cdef Integer ZZn = ZZ(n)
         if mpz_fits_ulong_p(ZZn.value):
@@ -3046,13 +3098,13 @@ cdef class Polynomial(CommutativePolynomial):
     def _pow(self, right):
         # TODO: fit __pow__ into the arithmetic structure
         d = self.degree()
-        if d == -1:
-            return self._parent(self._parent._base.zero() ** right)
-        elif d == 0:
+        if d <= 0 and not _has_inexact_tail(self, d):
+            if d == -1:
+                return self._parent(self._parent._base.zero() ** right)
             return self._parent(self.get_unsafe(0) ** right)
         if right < 0:
             return (~self)**(-right)
-        if (<Polynomial>self) == self._parent.gen():   # special case x**n should be faster!
+        if self.is_gen():   # special case x**n should be faster!
             v = [0]*right + [1]
             return self._parent(v, check=True)
         return generic_power(self, right)
@@ -12735,7 +12787,7 @@ cpdef Polynomial generic_power_trunc(Polynomial p, Integer n, long prec):
     # check for idempotence, and store the result otherwise
     cdef Polynomial a = p.truncate(prec)
     cdef Polynomial aa = a._mul_trunc_(a, prec)
-    if aa == a:
+    if a._parent.is_exact() and aa == a:
         return a
 
     # since we've computed a^2, let's start squaring there
