@@ -2626,6 +2626,20 @@ class NumberField_relative(NumberField_generic):
             Number Field in c with defining polynomial x^3 - a0 over its base field
             sage: L_over_K2.base_field() is K2
             True
+
+        For an embedding of the rationals the maps are to and from
+        the relative field we started with::
+
+            sage: F.<u> = QuadraticField(2)
+            sage: L.<v> = F.extension(polygen(F)^2 - 11)
+            sage: A = L.relativize(QQ.hom(L), 's')
+            sage: back, forth = A.structure()
+            sage: back.codomain() is L and forth.domain() is L
+            True
+            sage: all(back(forth(y)) == y for y in L.gens())
+            True
+            sage: forth(back(A.gen())) == A.gen()
+            True
         """
         K = self.absolute_field('a')
         from_K, to_K = K.structure()
@@ -2634,6 +2648,8 @@ class NumberField_relative(NumberField_generic):
             # alpha is an embedding of a subfield into self; compose to get an
             # embedding of a subfield into the absolute field
             beta = to_K * alpha
+            if alpha.domain() is QQ:
+                return K.relativize(beta, names, structure=structure.AbsoluteFromRelative(self))
         else:
             # alpha is an element coercible into self
             beta = to_K(alpha)
