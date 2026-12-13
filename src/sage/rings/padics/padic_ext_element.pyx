@@ -365,6 +365,19 @@ cdef class pAdicExtElement(pAdicGenericElement):
             sage: c.frobenius().frobenius()
             (a + 1)*7^-1 + O(7^3)
 
+        In the NTL implementation both automorphisms preserve the
+        precision of a ball, including at negative absolute precision::
+
+            sage: U.<u> = Qq(9, 8, implementation='NTL')
+            sage: b = U(1, 2).frobenius()
+            sage: b == 10, b.precision_absolute(), b.frobenius(False).precision_absolute()
+            (True, 2, 2)
+            sage: U(1/27, -1).frobenius().precision_absolute()
+            -1
+            sage: R.<r> = ZqCA(8, 8, implementation='NTL')
+            sage: R(2, 3).frobenius(False).precision_absolute()
+            3
+
         An error will be raised if the parent of ``self`` is a ramified extension::
 
             sage: x = polygen(ZZ, 'x')
@@ -389,7 +402,9 @@ cdef class pAdicExtElement(pAdicGenericElement):
         for m in range(1, len(L)):
             ppow = ppow << 1
             ans += ppow * L[m]**exp
-        return ans
+        # Powering individual representatives can gain precision, but
+        # Frobenius preserves the ideal of unknown digits.
+        return ans.add_bigoh(self.precision_absolute())
 
     cpdef bint _is_base_elt(self, p) except -1:
         r"""
