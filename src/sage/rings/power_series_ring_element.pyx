@@ -116,6 +116,27 @@ from sage.structure.element cimport AlgebraElement, RingElement
 from sage.structure.richcmp cimport richcmp
 
 
+cdef _valuation_for_product(PowerSeries f):
+    """Find the first coefficient that can affect a product at base precision."""
+    v = f.valuation()
+    if not v or f.base_ring().is_exact() or f.parent().is_sparse():
+        return v
+    # A coefficient indistinguishable from zero may multiply the
+    # unknown tail of the other series. Inspect the stored prefix,
+    # including coefficients past the apparent polynomial degree.
+    # In a capped absolute ring even the base zero has finite precision.
+    # A multiple of the cap ideal is invisible at every available precision.
+    zero = f.base_ring().zero()
+    if hasattr(zero, 'precision_absolute'):
+        limit = zero.precision_absolute()
+        for i, c in enumerate(f.polynomial().list(copy=False)):
+            if i >= v:
+                break
+            if c.precision_absolute() < limit:
+                return Integer(i)
+    return v
+
+
 cdef class PowerSeries(AlgebraElement):
     """
     A power series. Base class of univariate and
@@ -895,6 +916,38 @@ cdef class PowerSeries(AlgebraElement):
         return f._prec
 
     def _mul_prec(self, RingElement right_r):
+        r"""
+        Return the series precision of a product.
+
+        A constant coefficient in `3^3 \ZZ_3` can be 27. Multiplying
+        by either 1 or `1+t^4` then gives different coefficients at
+        degree 4, even if the apparent valuation of ``f`` is 1::
+
+            sage: # needs sage.rings.padics
+            sage: K = Qp(3, 10)
+            sage: S.<t> = K[[]]
+            sage: z = K.zero().add_bigoh(3)
+            sage: f = S([z, 1], prec=9)
+            sage: g = 1 + O(t^4)
+            sage: f.valuation(), f._mul_prec(g), (g*f).prec()
+            (1, 4, 4)
+            sage: (S([0, z, 1])*g).prec(), (g*S([0, z, 1])).prec()
+            (5, 5)
+            sage: (S([z], prec=9)*g).prec()
+            4
+            sage: (t*g).prec(), (O(t^9)*g).prec()
+            (5, 9)
+
+        A shift over a ring with capped absolute precision still
+        gains one term when the constant is the base zero::
+
+            sage: # needs sage.rings.padics
+            sage: A.<a> = Zq(9, 10, type='capped-abs')
+            sage: R.<x> = A[[]]
+            sage: h = 1 + O(x^4)
+            sage: (x*h).prec(), (R([A.zero().add_bigoh(3), 1])*h).prec()
+            (5, 4)
+        """
         cdef PowerSeries right = <PowerSeries>right_r
         sp = self._prec
         rp = right._prec
@@ -902,12 +955,13 @@ cdef class PowerSeries(AlgebraElement):
             if rp is infinity:
                 prec = infinity
             else:
-                prec = rp + self.valuation()
+                prec = rp + _valuation_for_product(self)
         else:  # sp != infinity
             if rp is infinity:
-                prec = sp + right.valuation()
+                prec = sp + _valuation_for_product(right)
             else:
-                prec = min(rp + self.valuation(), sp + right.valuation())
+                prec = min(rp + _valuation_for_product(self),
+                           sp + _valuation_for_product(right))
         # endif
         return prec
 
