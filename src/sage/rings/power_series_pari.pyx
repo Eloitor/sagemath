@@ -535,7 +535,25 @@ cdef class PowerSeries_pari(PowerSeries):
             27 - 27*t^3 + O(t^5)
             sage: b = f^-3; b
             1/27 + 1/27*t^3 + O(t^5)
+
+        Negative integer powers of a constant polynomial are still
+        constant, regardless of the default series precision::
+
+            sage: (R([3])^(-3)).prec(), (R([3])^(-3))[0]
+            (+Infinity, 1/27)
+            sage: (R([1])^(-2))[1]
+            0
+            sage: A = PowerSeriesRing(Qp(3, 8), 'x', implementation='pari')              # needs sage.rings.padics
+            sage: (A([1])^(-2))[0]                                                        # needs sage.rings.padics
+            1 + O(3^8)
         """
+        if (typ(self.g.g) == t_POL and lg(self.g.g) == 3
+                and varn(self.g.g) == get_var(self._parent.variable_name())):
+            from sage.rings.integer import Integer
+            if isinstance(n, (int, Integer)) and n < -1:
+                # PARI may return a rational function even for a
+                # constant. Invert first to keep a polynomial.
+                return (~self) ** (-n)
         h = self.g ** n
         if h.valuation(self._parent.variable_name()) < 0:
             return self._parent.laurent_series_ring()(h)
