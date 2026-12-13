@@ -1078,18 +1078,65 @@ cdef class pAdicZZpXFMElement(pAdicZZpXElement):
             1 + 5^2 + O(5^5)
             sage: ((1+2*w)).norm()^5
             1 + 5^2 + O(5^5)
+
+        TESTS:
+
+        In an unramified extension the generator is a unit. The
+        uniformizer is the rational prime::
+
+            sage: U.<a> = ZqFM(9, 8, implementation='NTL')
+            sage: U(3).norm() == 9
+            True
+            sage: U(0).norm()
+            0
+            sage: T.<s> = ZpFM(3, 8).extension(polygen(ZZ)^2 - 3)
+            sage: s.norm() == -3
+            True
+
+        A shorter modulus in the extension need not determine the
+        result at the fixed precision of the ground ring::
+
+            sage: V.<v> = ZpFM(3, 8).extension(polygen(ZZ)^2 + 1, prec=4, implementation='NTL')
+            sage: V(1) == V(82)
+            True
+            sage: V(0).norm()
+            0
+            sage: V(1).norm()
+            Traceback (most recent call last):
+            ...
+            PrecisionError: insufficient precision for a fixed-modulus norm
+
+        In an unramified extension some nonzero inputs also determine
+        their norms beyond the extension modulus::
+
+            sage: U.<i> = ZpFM(3, 6).extension(polygen(ZZ)^2 + 1, prec=4, implementation='NTL')
+            sage: U(90).norm() == 81
+            True
+            sage: U(3).norm()
+            Traceback (most recent call last):
+            ...
+            PrecisionError: insufficient precision for a fixed-modulus norm
         """
         if base is not None:
             if base is self.parent():
                 return self
             else:
                 raise NotImplementedError
-        if self._is_exact_zero():
-            return self.parent().ground_ring()(0)
-        elif self._is_inexact_zero():
-            return self.ground_ring(0, self.valuation())
-        norm_of_uniformizer = (-1)**self.parent().degree() * self.parent().defining_polynomial()[0]
-        return self.parent().ground_ring()(self.unit_part().matrix_mod_pn().det()) * norm_of_uniformizer**self.valuation()
+        ground = self.parent().ground_ring()
+        # A zero class has a sharper bound from the residue degree.
+        if self._is_inexact_zero():
+            if self.precision_absolute() * self.parent().relative_f() >= ground.precision_cap():
+                return ground.zero()
+        elif self.prime_pow.prec_cap >= ground.precision_cap():
+            return ground(self.matrix_mod_pn().det())
+        elif self.parent().relative_e() == 1:
+            # All matrix entries are divisible by p^v. Changing the
+            # lifts modulo p^N preserves the determinant modulo p^(N+(d-1)v).
+            gain = (self.parent().relative_f() - 1) * self.valuation()
+            if self.precision_absolute() + gain >= ground.precision_cap():
+                return ground(self.matrix_mod_pn().lift().det())
+        from sage.rings.padics.precision_error import PrecisionError
+        raise PrecisionError("insufficient precision for a fixed-modulus norm")
 
     def trace(self, base=None):
         r"""
@@ -1114,21 +1161,37 @@ cdef class pAdicZZpXFMElement(pAdicZZpXElement):
             4*5 + 5^2 + 5^3 + 2*5^4 + O(5^5)
             sage: (a+b).trace()
             4*5 + 5^2 + 5^3 + 2*5^4 + O(5^5)
+
+        TESTS::
+
+            sage: U.<a> = ZqFM(9, 8, implementation='NTL')
+            sage: U(0).trace()
+            0
+            sage: T.<s> = ZpFM(3, 8).extension(polygen(ZZ)^2 - 3)
+            sage: T(0).trace(), s.trace()
+            (0, 0)
+
+        The trace must also be determined at the ground precision::
+
+            sage: V.<v> = ZpFM(3, 8).extension(polygen(ZZ)^2 + 1, prec=4, implementation='NTL')
+            sage: V(1).trace()
+            Traceback (most recent call last):
+            ...
+            PrecisionError: insufficient precision for a fixed-modulus trace
         """
         if base is not None:
             if base is self.parent():
                 return self
             else:
                 raise NotImplementedError
-        if self._is_exact_zero():
-            return self.parent().ground_ring()(0)
-        elif self._is_inexact_zero():
-            return self.ground_ring(0, (self.valuation() - 1) // self.parent().e() + 1)
-        if self.valuation() >= 0:
-            return self.parent().ground_ring()(self.matrix_mod_pn().trace())
-        else:
-            shift = -(self.valuation() // self.parent().e())
-            return self.parent().ground_ring()((self * self.parent().prime() ** shift).matrix_mod_pn().trace()) / self.parent().prime()**shift
+        ground = self.parent().ground_ring()
+        # The matrix determines the trace modulo p^ceil(N/e).
+        if self.prime_pow.prec_cap < ground.precision_cap():
+            from sage.rings.padics.precision_error import PrecisionError
+            raise PrecisionError("insufficient precision for a fixed-modulus trace")
+        if self._is_inexact_zero():
+            return ground.zero()
+        return ground(self.matrix_mod_pn().trace())
 
     def _ntl_rep(self):
         """
