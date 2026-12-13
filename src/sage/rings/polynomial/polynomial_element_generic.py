@@ -51,6 +51,36 @@ from sage.structure.factorization import Factorization
 from sage.structure.richcmp import rich_to_bool, rich_to_bool_sgn, richcmp, richcmp_item
 
 
+def _needs_entry(c):
+    """
+    Test whether omitting this coefficient would lose information.
+
+    An absent entry returns the zero of the base ring. This can itself
+    have finite precision, for instance in a capped absolute ring.
+
+    EXAMPLES::
+
+        sage: from sage.rings.polynomial.polynomial_element_generic import _needs_entry
+        sage: S.<s> = ZZ[[]]
+        sage: [_needs_entry(c) for c in (S.zero(), O(s^3), 1+s)]
+        [False, True, True]
+    """
+    if c:
+        return True
+    if isinstance(c, Polynomial) and hasattr(c, 'prec_degree'):
+        return c.prec_degree() >= 0
+    if not hasattr(c, 'precision_absolute'):
+        return False
+    if c.precision_absolute() != c.parent().zero().precision_absolute():
+        return True
+    # An untruncated series can itself store imprecise coefficients.
+    from sage.rings.power_series_ring_element import PowerSeries
+    if isinstance(c, PowerSeries):
+        f = c.polynomial()
+        return hasattr(f, 'prec_degree') and f.prec_degree() >= 0
+    return False
+
+
 class Polynomial_generic_sparse(Polynomial):
     """
     A generic sparse polynomial.
@@ -58,7 +88,7 @@ class Polynomial_generic_sparse(Polynomial):
     The ``Polynomial_generic_sparse`` class defines functionality for sparse
     polynomials over any base ring. A sparse polynomial is represented using a
     dictionary which maps each exponent to the corresponding coefficient. The
-    coefficients must never be zero.
+    coefficients can include inexact zeros carrying precision information.
 
     EXAMPLES::
 
@@ -92,6 +122,37 @@ class Polynomial_generic_sparse(Polynomial):
             0.?*z + 0.?
             sage: PolynomialRing(CIF, 'z', sparse=True)([CIF(RIF(-1,1), RIF(-1,1)), RIF(-1,1)])     # needs sage.rings.complex_interval_field
             0.?*z + 0.? + 0.?*I
+
+        A missing entry would turn a finite error into exact zero::
+
+            sage: S.<s> = ZZ[[]]
+            sage: R.<x> = PolynomialRing(S, sparse=True)
+            sage: z = O(s^3)
+            sage: [f[0].prec() for f in (R(z), R([z]), R({0:z}))]
+            [3, 3, 3]
+            sage: R(z).constant_coefficient()
+            O(s^3)
+            sage: f = R({2:z})
+            sage: bool(f), f.is_zero(), f == 0, f.degree(), f.prec_degree()
+            (False, True, True, -1, 2)
+            sage: f == s^3*x^2, f == s^2*x^2, f < s^3*x^2
+            (True, False, False)
+            sage: f.valuation(infinity), f.is_term()
+            (+Infinity, False)
+            sage: (f*(1+x)).list()
+            [0, 0, O(s^3), O(s^3)]
+            sage: f.shift(-1).truncate(2)
+            O(s^3)*x
+            sage: R({2^100:z}).shift(1)[2^100+1]
+            O(s^3)
+            sage: (f+x).quo_rem(x^2)
+            (O(s^3), x)
+            sage: R({2^100:z, 1:z}).multiplication_trunc(1+x, 3)
+            O(s^3)*x^2 + O(s^3)*x
+            sage: A = Zp(3, 10, type='capped-abs')                                      # needs sage.rings.padics
+            sage: B = PolynomialRing(Qp(3), 't', sparse=True)                           # needs sage.rings.padics
+            sage: B([A.zero()])[0]                                                      # needs sage.rings.padics
+            O(3^10)
         """
         Polynomial.__init__(self, parent, is_gen=is_gen)
         if x is None:
@@ -111,7 +172,12 @@ class Polynomial_generic_sparse(Polynomial):
                 # Apparently, the "else" case has never occurred before.
                 x = w
         elif isinstance(x, (list, tuple)):
-            x = {i: c for i, c in enumerate(x) if c}
+            # A zero at the source's precision cap may have less
+            # precision than a missing entry after base change.
+            if check:
+                x = map(R, x)
+            self.__coeffs = {i: c for i, c in enumerate(x) if _needs_entry(c)}
+            return
         elif isinstance(x, pari_gen):
             y = {}
             for i in range(len(x)):
@@ -128,6 +194,23 @@ class Polynomial_generic_sparse(Polynomial):
             self.__coeffs = x
         if check:
             self.__normalize()
+
+    def _new_constant_poly(self, a, P):
+        # The generic injection tests truth before calling the constructor.
+        return type(self)(P, [a], check=False)
+
+    def constant_coefficient(self):
+        """
+        Return the coefficient of degree zero with its stored precision.
+
+        EXAMPLES::
+
+            sage: S.<s> = ZZ[[]]
+            sage: R.<x> = PolynomialRing(S, sparse=True)
+            sage: R([O(s^5)]).constant_coefficient()
+            O(s^5)
+        """
+        return self[0]
 
     def monomial_coefficients(self, copy=None):
         """
@@ -179,7 +262,7 @@ class Polynomial_generic_sparse(Polynomial):
             return [self.__coeffs[e] for e in self.exponents()]
 
         zero = self.parent().base_ring().zero()
-        return [self.__coeffs.get(i, zero) for i in range(self.degree() + 1)]
+        return [self.__coeffs.get(i, zero) for i in range(self.prec_degree() + 1)]
 
     def exponents(self):
         """
@@ -214,12 +297,16 @@ class Polynomial_generic_sparse(Polynomial):
             return infinity
 
         if p is infinity:
-            return -self.degree()
+            d = self.degree()
+            return -d if d >= 0 else infinity
 
         if p is not None:
             raise NotImplementedError("input p is not support for sparse polynomials")
 
-        return ZZ(min(self.__coeffs))
+        i = min(self.__coeffs)
+        if self.__coeffs[i]:
+            return ZZ(i)
+        return min((ZZ(i) for i, c in self.__coeffs.items() if c), default=infinity)
 
     def _derivative(self, var=None):
         """
@@ -388,13 +475,13 @@ class Polynomial_generic_sparse(Polynomial):
         - Francis Clarke (2008-09-08) improved for 'negative' coefficients
         """
         s = " "
-        m = self.degree() + 1
+        m = self.prec_degree() + 1
         if name is None:
             name = self.parent().variable_name()
         atomic_repr = self.parent().base_ring()._repr_option('element_is_atomic')
         coeffs = sorted(self.__coeffs.items())
         for (n, x) in reversed(coeffs):
-            if x:
+            if _needs_entry(x):
                 if n != m-1:
                     s += " + "
                 x = y = repr(x)
@@ -418,7 +505,7 @@ class Polynomial_generic_sparse(Polynomial):
 
     def __normalize(self):
         x = self.__coeffs
-        D = [n for n, z in x.items() if not z]
+        D = [n for n, z in x.items() if not _needs_entry(z)]
         for n in D:
             del x[n]
 
@@ -476,7 +563,7 @@ class Polynomial_generic_sparse(Polynomial):
                 raise IndexError("polynomial slicing with a step is not defined")
             if start is not None:
                 raise IndexError("polynomial slicing with a start is not defined")
-            d = self.degree() + 1
+            d = self.prec_degree() + 1
             if stop is None or stop > d:
                 stop = d
             v = {key: val for key, val in self.__coeffs.items()
@@ -518,7 +605,7 @@ class Polynomial_generic_sparse(Polynomial):
         x = self.__coeffs
         if n < 0:
             raise IndexError("polynomial coefficient index must be nonnegative")
-        if value == 0:
+        if not _needs_entry(value):
             if n in x:
                 del x[n]
         else:
@@ -537,14 +624,31 @@ class Polynomial_generic_sparse(Polynomial):
             [0, 17, 15, 0, 0, 13]
         """
         zero = self.base_ring().zero()
-        v = [zero] * (self.degree()+1)
+        v = [zero] * (self.prec_degree()+1)
         for n, x in self.__coeffs.items():
             v[n] = x
         return v
 
-    def degree(self, gen=None):
+    def prec_degree(self):
         """
-        Return the degree of this sparse polynomial.
+        Return the largest exponent with stored coefficient information.
+
+        EXAMPLES::
+
+            sage: S.<s> = ZZ[[]]
+            sage: R.<x> = PolynomialRing(S, sparse=True)
+            sage: f = R([1, O(s^5)])
+            sage: f.degree(), f.prec_degree(), R.zero().prec_degree()
+            (0, 1, -1)
+        """
+        return max(self.__coeffs, default=-1)
+
+    def degree(self, gen=None, secure=False):
+        """
+        Return the largest exponent with a visibly nonzero coefficient.
+
+        With ``secure=True``, raise a precision error if a higher
+        coefficient is indistinguishable from zero.
 
         EXAMPLES::
 
@@ -553,9 +657,12 @@ class Polynomial_generic_sparse(Polynomial):
             sage: f.degree()
             50000
         """
-        if not self.__coeffs:
-            return -1
-        return max(self.__coeffs)
+        d = self.prec_degree()
+        if not self.__coeffs or self.__coeffs[d]:
+            return d
+        if secure:
+            raise PrecisionError("the leading coefficient is indistinguishable from 0")
+        return max((i for i, c in self.__coeffs.items() if c), default=-1)
 
     def __floordiv__(self, right):
         """
@@ -645,6 +752,74 @@ class Polynomial_generic_sparse(Polynomial):
         output.__normalize()
         return output
 
+    def _mul_trunc_(self, right, n):
+        # A dense list may not fit in memory, even for small n.
+        return (self[:n] * right[:n])[:n]
+
+    def __pow__(self, exponent, modulus=None):
+        """
+        Avoid the constant shortcut for a polynomial with an uncertain tail.
+
+        TESTS::
+
+            sage: S.<s> = ZZ[[]]
+            sage: R.<x> = PolynomialRing(S, sparse=True)
+            sage: f = R({2:O(s^3)})
+            sage: (f^2)[4], ((1+f)^3)[6]
+            (O(s^6), O(s^9))
+        """
+        if (modulus is None and isinstance(exponent, (int, Integer))
+                and exponent > 0 and self.__coeffs and self.degree() <= 0
+                and not self.__coeffs[self.prec_degree()]):
+            from sage.arith.power import generic_power
+            return generic_power(self, exponent)
+        return super().__pow__(exponent, modulus)
+
+    def __call__(self, *args, **kwds):
+        """
+        Evaluate without dropping an uncertain leading term.
+
+        TESTS::
+
+            sage: S.<s> = ZZ[[]]
+            sage: R.<x> = PolynomialRing(S, sparse=True)
+            sage: f = R({2:O(s^3)})
+            sage: f(1), f(s), (1+f)(x=s)
+            (O(s^3), O(s^5), 1 + O(s^5))
+            sage: f(x+1).list()
+            [O(s^3), O(s^3), O(s^3)]
+            sage: x(f), (x^2)(f), x(1+f)
+            (O(s^3)*x^2, O(s^6)*x^4, O(s^3)*x^2 + 1)
+            sage: (x+f)(0)
+            0
+            sage: R({2^100:O(s^3)})(1)
+            O(s^3)
+        """
+        if len(args) == 1 and not kwds:
+            a = args[0]
+        elif not args and len(kwds) == 1 and self.variable_name() in kwds:
+            a = kwds[self.variable_name()]
+        else:
+            return super().__call__(*args, **kwds)
+        same_ring = parent(a) is self.parent()
+        if not (same_ring or isinstance(a, (Integer, int)) or parent(a) is self.base_ring()):
+            return super().__call__(*args, **kwds)
+        tail = self.prec_degree() > self.degree()
+        if not self.__coeffs or not (tail or (same_ring and a.prec_degree() > a.degree())):
+            return super().__call__(*args, **kwds)
+        if isinstance(a, (Integer, int)) and not a:
+            return self[0]
+        # Horner's rule on the stored exponents only.
+        terms = iter(sorted(self.__coeffs, reverse=True))
+        k = next(terms)
+        result = self.__coeffs[k]
+        if same_ring:
+            result = self.parent()(result)
+        for j in terms:
+            result = result * a**(k-j) + self.__coeffs[j]
+            k = j
+        return result * a**k if k else result
+
     def _rmul_(self, left):
         r"""
         EXAMPLES::
@@ -732,8 +907,11 @@ class Polynomial_generic_sparse(Polynomial):
         if d1 <= 0 and d2 <= 0:
             return richcmp(self[0], other[0], op)
 
-        # For different degrees, compare the degree
+        # Different visible degrees need not distinguish two polynomials.
         if d1 != d2:
+            if d1 <= other.prec_degree() and d2 <= self.prec_degree():
+                if all(self[i] == other[i] for i in self.__coeffs.keys() | other.__coeffs.keys()):
+                    return rich_to_bool(op, 0)
             return rich_to_bool_sgn(op, d1 - d2)
 
         degs = set(self.__coeffs) | set(other.__coeffs)
@@ -880,28 +1058,24 @@ class Polynomial_generic_sparse(Polynomial):
         """
         if other.is_zero():
             raise ZeroDivisionError("Division by zero polynomial")
-        if self.is_zero():
-            return self, self
-
         R = self.parent()
 
-        d = other.degree()
-        if self.degree() < d:
-            return R.zero(), self
-
+        # Only the divisor needs a known degree. Divide every stored
+        # term of the dividend, including those indistinguishable from zero.
+        d = other.degree(secure=True)
         quo = R.zero()
         rem = self
 
-        while rem.degree() >= d:
+        while (k := rem.prec_degree()) >= d:
             try:
-                c = R(rem.leading_coefficient() * ~other.leading_coefficient())
+                c = R(rem[k] * ~other[d])
             except TypeError:
                 raise ArithmeticError("Division non exact (consider coercing to polynomials over the fraction field)")
-            e = rem.degree() - d
+            e = k - d
             quo += c*R.one().shift(e)
             # we know that the leading coefficient of rem vanishes
             # thus we avoid doing a useless computation
-            rem = rem[:rem.degree()] - c*other[:d].shift(e)
+            rem = rem[:k] - c*other[:d].shift(e)
         return (quo,rem)
 
     @coerce_binop
@@ -1009,7 +1183,7 @@ class Polynomial_generic_sparse(Polynomial):
             x^6
         """
         if degree is None:
-            degree = self.degree()
+            degree = self.prec_degree()
         if not isinstance(degree, (int,Integer)):
             raise ValueError("degree argument must be a nonnegative integer, got %s" % degree)
         d = {degree-k: v for k,v in self.__coeffs.items() if degree >= k}
@@ -1029,9 +1203,22 @@ class Polynomial_generic_sparse(Polynomial):
         """
         return self[:n]
 
+    def is_term(self):
+        """
+        Return whether there is a single, visibly nonzero term.
+
+        EXAMPLES::
+
+            sage: S.<s> = ZZ[[]]
+            sage: R.<x> = PolynomialRing(S, sparse=True)
+            sage: x.is_term(), R([O(s^2)]).is_term()
+            (True, False)
+        """
+        return len(self.__coeffs) == 1 and bool(self)
+
     def number_of_terms(self):
         """
-        Return the number of nonzero terms.
+        Return the number of stored terms, including inexact zeros.
 
         EXAMPLES::
 
