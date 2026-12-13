@@ -2519,8 +2519,10 @@ class pAdicAutomorphicForms(Module, UniqueRepresentation):
         INPUT:
 
         - ``f`` -- a `p`-adic automorphic form
-        - ``scale`` -- boolean (default: ``True``); whether to scale by the appropriate power of `p`
-          at each iteration
+        - ``scale`` -- boolean (default: ``False``); if false, multiply the
+          higher moments by the appropriate power of `p`
+        - ``original_moments`` -- optional list of classical moments per
+          edge, including any overall power of `p`. By default use those of ``f``.
 
         EXAMPLES::
 
@@ -2529,6 +2531,15 @@ class pAdicAutomorphicForms(Module, UniqueRepresentation):
             sage: A = X.padic_automorphic_forms(4,10, overconvergent = True)
             sage: F = A.lift(M.basis()[0]); F # indirect doctest
             p-adic automorphic form of cohomological weight 2
+
+        The classical moments survive even if the input and the sum
+        have different overall valuation shifts::
+
+            sage: G = A([3*v for v in F._value])
+            sage: T = A._apply_Up_operator(G, scale=True)
+            sage: all(u.moment(j) == v.moment(j)
+            ....:     for u, v in zip(G._value, T._value) for j in range(3))
+            True
         """
         HeckeData = self._source._get_Up_data()
         S0 = f._value[0].parent()._act._Sigma0
@@ -2538,11 +2549,6 @@ class pAdicAutomorphicForms(Module, UniqueRepresentation):
             factor = self._p ** (self._U.weight() // 2)
         else:
             factor = 1
-
-        # Save original moments
-        if original_moments is None:
-            original_moments = [[fval._moments[ii] for ii in range(self._n + 1)]
-                                for fval in f._value]
 
         Tf = []
         for jj in range(len(self._list)):
@@ -2554,7 +2560,19 @@ class pAdicAutomorphicForms(Module, UniqueRepresentation):
                        check=False)
                 tmp += r * f._value[u.label]
             tmp *= factor
+            # Copy the classical part in a common scale. The vectors
+            # alone do not include the respective powers of p.
+            if original_moments is None:
+                src = f._value[jj]._moments
+                shift = f._value[jj]._ord_p()
+            else:
+                src = original_moments[jj]
+                shift = 0
+            if tmp._ord_p() > shift:
+                tmp = self._U(tmp._moments * self._p ** (tmp._ord_p() - shift),
+                              ord=shift, normalize=False)
+            adjust = self._p ** (shift - tmp._ord_p())
             for ii in range(self._n + 1):
-                tmp._moments[ii] = original_moments[jj][ii]
+                tmp._moments[ii] = adjust * src[ii]
             Tf.append(tmp)
         return self(Tf)
