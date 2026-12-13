@@ -663,6 +663,31 @@ cdef class Dist(ModuleElement):
             (13 + 12*17 + 12*17^2 + 12*17^3 + 12*17^4 + O(17^5), O(17^4), O(17^3), O(17^2), O(17))
             sage: y.specialize()._moments == x._moments
             True
+
+        A lift with denominators must record the common power of the
+        prime. After translating the mass at zero divided by 3 to the
+        point 1, every moment is 1/3, including the omitted ones::
+
+            sage: K = Qp(3, 14)
+            sage: mu = Symk(0, K)([1/3]).lift(M=2)
+            sage: mu._ord_p()
+            -1
+            sage: y = mu.act_right([1, 1, 0, 1]).act_right([1, 0, 3, 1]).moment(1)
+            sage: y.precision_absolute(), y == K(1/12)
+            (0, True)
+
+        Inspect all classical moments and use powers of the prime even
+        if the uniformizer has smaller valuation::
+
+            sage: L.<w> = K.extension(polygen(ZZ)^2 + 3*polygen(ZZ) + 3)
+            sage: x = Symk(2, L)([0, 1, w^(-3)])
+            sage: v = x.lift(M=4)
+            sage: v._ord_p(), v.specialize().moment(2) == w^(-3)
+            (-2, True)
+            sage: v.moment(2).precision_absolute()
+            4
+            sage: Symk(0, K)([3]).lift()._ord_p()
+            0
         """
         V = self.parent().lift(p, M, new_base_ring)
         k = V._k
@@ -670,15 +695,17 @@ cdef class Dist(ModuleElement):
         M = V.precision_cap()
         R = V.base_ring()
         moments = [R(self.moment(j)) for j in range(k + 1)]
-        zero = R(0)
-        moments.extend([zero] * (M - k - 1))
-        mu = V(moments)
-        # val = mu.valuation()
-        # if val < 0:
-        #     # This seems unnatural
-        #     print("scaling by ", p, "^", -val, " to keep things integral")
-        #     mu *= p**(-val)
-        return mu
+        shift = 0
+        if isinstance(R, pAdicGeneric) and R.is_field():
+            # The action assumes integral unscaled moments. Round down
+            # in powers of p, including for inexact zeros of negative order.
+            order = min((x.valuation() for x in moments), default=0)
+            if order < 0:
+                shift = order // R.absolute_ramification_index()
+                factor = R(p) ** (-shift)
+                moments = [factor * x for x in moments]
+        moments.extend([R.zero()] * (M - k - 1))
+        return V(moments, ord=shift)
 
     def precision_filtration(self):
         r"""
