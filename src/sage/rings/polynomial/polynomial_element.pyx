@@ -149,10 +149,10 @@ cdef inline bint _keep_series_zero(object x) except -1:
     # says nothing about the precision of the stored coefficients.
     if not isinstance(x, PowerSeries):
         return False
+    if (<PowerSeries>x)._prec is not infinity.Infinity:
+        return True
     f = x.polynomial()
-    return (hasattr(f, 'prec_degree')
-            and ((<PowerSeries>x)._prec is not infinity.Infinity
-                 or f.prec_degree() >= 0))
+    return hasattr(f, 'prec_degree') and f.prec_degree() >= 0
 
 
 cdef inline bint _can_drop_zero(object x) except -1:
@@ -13007,6 +13007,27 @@ cdef class Polynomial_generic_dense_inexact(Polynomial_generic_dense):
             sage: R.<t> = A[]
             sage: (O(u^3) + t).constant_coefficient()
             O(u^3)
+
+        Even when the base is exact a series can have an unknown tail::
+
+            sage: S.<s> = ZZ[[]]
+            sage: P.<x> = S[]
+            sage: T.<t> = P[[]]
+            sage: c = P([0, O(s^4)])
+            sage: c[1], (c*(1+x))[2]
+            (O(s^4), O(s^4))
+            sage: f = T([0, c, 1], prec=8)
+            sage: g = T([1], prec=4)
+            sage: (f*g).prec(), (g*f).prec(), (f*g)[1][1]
+            (5, 5, O(s^4))
+
+        The same applies with sparse storage inside the series::
+
+            sage: S.<s> = PowerSeriesRing(ZZ, sparse=True)
+            sage: P.<x> = S[]
+            sage: c = P([0, O(s^4)])
+            sage: c[1], bool(c), c.is_zero(), c == 0, c.degree(), c.prec_degree()
+            (O(s^4), False, True, True, -1, 1)
         """
         # An empty list returns the base ring's zero on lookup.
         if (a or a.precision_absolute() != P._base.zero().precision_absolute()
@@ -13140,6 +13161,68 @@ cdef class Polynomial_generic_dense_inexact(Polynomial_generic_dense):
         - Xavier Caruso (2013-03)
         """
         return len(self._coeffs) - 1
+
+
+cdef class Polynomial_dense_capped_absolute(Polynomial_generic_dense_inexact):
+    """
+    Dense polynomials over an integral ring with an absolute precision cap.
+    """
+    cdef int _normalize(self) except -1:
+        # A missing entry represents the base zero at the cap. A zero
+        # known to fewer digits must stay in the coefficient list.
+        cdef list x = self._coeffs
+        cap = self._parent._base.precision_cap()
+        while x and x[-1].is_zero() and x[-1].precision_absolute() == cap:
+            x.pop()
+
+    cpdef Polynomial _new_constant_poly(self, a, Parent P):
+        if a or a.precision_absolute() < P._base.precision_cap():
+            return self._new_c([a], P)
+        return self._new_c([], P)
+
+
+cdef class Polynomial_dense_nested(Polynomial_generic_dense_inexact):
+    r"""
+    Dense polynomials whose coefficients have a precision degree.
+
+    A coefficient with no visible terms can still carry precision
+    information. Preserve it in a second variable and in shifts.
+
+    TESTS::
+
+        sage: # needs sage.rings.padics
+        sage: B.<x> = Qp(3, 10)[]
+        sage: P.<t> = B[]
+        sage: c = B([0, B.base_ring().zero().add_bigoh(3)])
+        sage: f = P([c, 1])
+        sage: f.is_term(), P([0, 1]).is_term()
+        (False, True)
+        sage: (f*(1+t))[1][1], ((1+t)*f)[0][1]
+        (O(3^3), O(3^3))
+        sage: h = f.truncate(1)
+        sage: bool(h), h.degree(), h.prec_degree(), h[0][1]
+        (False, -1, 0, O(3^3))
+        sage: (P(c)*t)[1][1], (t*P(c))[1][1]
+        (O(3^3), O(3^3))
+    """
+    cdef int _normalize(self) except -1:
+        while self._coeffs and self._coeffs[-1].prec_degree() < 0:
+            self._coeffs.pop()
+
+    cpdef Polynomial _new_constant_poly(self, a, Parent P):
+        return self._new_c([] if a.prec_degree() < 0 else [a], P)
+
+    cpdef bint is_term(self) except -1:
+        if not self._coeffs or not self._coeffs[-1]:
+            return False
+        for c in self._coeffs[:-1]:
+            if c.prec_degree() >= 0:
+                return False
+        return True
+
+    cdef Polynomial _mul_term(self, Polynomial term, bint term_on_right):
+        # is_term only accepts shifts with empty lower coefficients.
+        return Polynomial_generic_dense._mul_term(self, term, term_on_right)
 
 
 cdef class ConstantPolynomialSection(Map):

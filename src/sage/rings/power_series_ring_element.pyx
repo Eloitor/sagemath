@@ -116,6 +116,40 @@ from sage.structure.element cimport AlgebraElement, RingElement
 from sage.structure.richcmp cimport richcmp
 
 
+cdef inline bint _series_zero_varies(PowerSeries s) except -1:
+    # Called after testing the precision in the series variable. Avoid
+    # looking up the base precision again for empty dense polynomials.
+    if s._prec is infinity:
+        poly = s.polynomial()
+        if hasattr(poly, 'prec_degree') and poly.prec_degree() < 0:
+            return False
+    return _valuation_for_product(s) is not infinity
+
+
+cdef bint _uncertain_polynomial_zero(object c) except -1:
+    """Test a polynomial which is indistinguishable from zero."""
+    if c.prec_degree() < 0:
+        return False
+    # A polynomial's absolute precision can be a list, with omitted
+    # entries representing the zero of the *coefficient* ring. Comparing
+    # these lists lexicographically misses even [3] versus [].
+    zero = c.base_ring().zero()
+    if hasattr(zero, 'prec_degree'):
+        for a in c.list(copy=False):
+            if _uncertain_polynomial_zero(a):
+                return True
+    else:
+        limit = zero.precision_absolute()
+        for a in c.list(copy=False):
+            if a.precision_absolute() < limit:
+                return True
+            # A polynomial coefficient can itself be a series. Infinite
+            # precision in its variable does not certify the base entries.
+            if isinstance(a, PowerSeries) and _series_zero_varies(a):
+                return True
+    return False
+
+
 cdef _valuation_for_product(PowerSeries f):
     """Find the first coefficient that can affect a product at base precision."""
     v = f.valuation()
@@ -127,7 +161,13 @@ cdef _valuation_for_product(PowerSeries f):
     # In a capped absolute ring even the base zero has finite precision.
     # A multiple of the cap ideal is invisible at every available precision.
     zero = f.base_ring().zero()
-    if hasattr(zero, 'precision_absolute'):
+    if hasattr(zero, 'prec_degree'):
+        for i, c in enumerate(f.polynomial().list(copy=False)):
+            if i >= v:
+                break
+            if _uncertain_polynomial_zero(c):
+                return Integer(i)
+    elif hasattr(zero, 'precision_absolute'):
         limit = zero.precision_absolute()
         for i, c in enumerate(f.polynomial().list(copy=False)):
             if i >= v:
@@ -136,7 +176,7 @@ cdef _valuation_for_product(PowerSeries f):
                 return Integer(i)
             # Even with no unknown series tail, an inner coefficient
             # can vary. Inspect only apparent zeros before v.
-            if isinstance(c, PowerSeries) and _valuation_for_product(c) is not infinity:
+            if isinstance(c, PowerSeries) and _series_zero_varies(c):
                 return Integer(i)
     return v
 
@@ -963,6 +1003,24 @@ cdef class PowerSeries(AlgebraElement):
             sage: (x*h).prec(), (R([A.zero().add_bigoh(3), 1])*h).prec()
             (5, 4)
 
+        For polynomial coefficients the first uncertain entry need
+        not be the constant coefficient. Exact zeros still shift::
+
+            sage: # needs sage.rings.padics
+            sage: K = Qp(3, 10)
+            sage: B.<x> = K[]
+            sage: P.<t> = B[[]]
+            sage: z = K.zero().add_bigoh(3)
+            sage: c = B([0, 0, z])
+            sage: c.precision_absolute(), B.zero().precision_absolute()
+            ([+Infinity, +Infinity, 3], [])
+            sage: f = P([0, c, 1], prec=9)
+            sage: g = P([1], prec=4)
+            sage: f.valuation(), (f*g).prec(), (g*f).prec()
+            (2, 5, 5)
+            sage: (P([0, 0, 1], prec=9)*g).prec()
+            6
+
         With a series as coefficient the first varying position may
         lie inside a coefficient with infinite series precision::
 
@@ -979,6 +1037,20 @@ cdef class PowerSeries(AlgebraElement):
             (5, 5)
             sage: (P([0, S.zero(), 1], prec=9)*g).prec()
             6
+
+        The same series in a polynomial coefficient can affect the
+        first unknown term of the product::
+
+            sage: # needs sage.rings.padics
+            sage: B.<x> = S[]
+            sage: A.<v> = B[[]]
+            sage: c = B([0, b])
+            sage: u = A([c, 1], prec=9)
+            sage: w = A([1], prec=4)
+            sage: (u*w).prec(), (w*u).prec(), (u*w)[0][1][1]
+            (4, 4, O(3^3))
+            sage: (A([0, 1], prec=9)*w).prec()
+            5
         """
         cdef PowerSeries right = <PowerSeries>right_r
         sp = self._prec

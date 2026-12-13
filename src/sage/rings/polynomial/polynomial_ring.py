@@ -283,19 +283,22 @@ class PolynomialRing_generic(Ring):
                 Polynomial_generic_sparse,
             )
             self._polynomial_class = Polynomial_generic_sparse
+        elif (isinstance(base_ring, PolynomialRing_generic)
+              and hasattr(base_ring.element_class, 'prec_degree')):
+            from sage.rings.polynomial.polynomial_element import Polynomial_dense_nested
+            self._polynomial_class = Polynomial_dense_nested
         else:
             from sage.rings.polynomial.polynomial_element import (
                 Polynomial_generic_dense,
             )
             self._polynomial_class = Polynomial_generic_dense
             # A series over a nonfield need not be a discrete valuation
-            # ring. Its underlying polynomial can still store coefficients
-            # above the apparent degree. Retain the same distinction here.
+            # ring. Even over an exact base its tail may be unknown.
             if hasattr(type(base_ring), '_poly_ring'):
                 from sage.rings.power_series_ring import PowerSeriesRing_generic
-                if (isinstance(base_ring, PowerSeriesRing_generic)
-                        and not base_ring.is_sparse()
-                        and hasattr(base_ring._poly_ring().element_class, 'prec_degree')):
+                # The outer polynomial is dense even if the series
+                # stores its own coefficients sparsely.
+                if isinstance(base_ring, PowerSeriesRing_generic):
                     from sage.rings.polynomial.polynomial_element import Polynomial_generic_dense_inexact
                     self._polynomial_class = Polynomial_generic_dense_inexact
         self.Element = self._polynomial_class
@@ -3177,9 +3180,9 @@ class PolynomialRing_dense_padic_ring_capped_absolute(PolynomialRing_dense_padic
         """
         if element_class is None:
             from sage.rings.polynomial.padics.polynomial_padic_flat import (
-                Polynomial_padic_flat,
+                Polynomial_padic_capped_absolute,
             )
-            element_class = Polynomial_padic_flat
+            element_class = Polynomial_padic_capped_absolute
         PolynomialRing_dense_padic_ring_generic.__init__(self, base_ring, name=name,
                                                          implementation=implementation,
                                                          element_class=element_class, category=category)
