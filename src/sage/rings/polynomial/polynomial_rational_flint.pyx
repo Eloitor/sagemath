@@ -25,7 +25,7 @@ AUTHOR:
 from cysignals.signals cimport sig_on, sig_str, sig_off
 
 from libc.limits cimport LONG_MIN
-from cpython.long cimport PyLong_AsLong
+from cpython.long cimport PyLong_AsLongAndOverflow
 from sage.arith.long cimport pyobject_to_long
 
 from sage.libs.flint.acb cimport acb_div_fmpz
@@ -482,6 +482,11 @@ cdef class Polynomial_rational_flint(Polynomial):
 
             sage: t(-sys.maxsize-1r) == t(-sys.maxsize-1)
             True
+            sage: a = int(2^100 + 1)
+            sage: (t/3)(a) == ZZ(a)/3
+            True
+            sage: (t^2 - t)(-a) == ZZ(a)^2 + ZZ(a)
+            True
             sage: (t/3)(RealBallField(100)(1))
             [0.33333333333333333333333333333...]
             sage: (t/3)(ComplexBallField(10)(1+i))                                      # needs sage.symbolic
@@ -489,6 +494,8 @@ cdef class Polynomial_rational_flint(Polynomial):
         """
         cdef Polynomial_rational_flint f
         cdef Rational r
+        cdef long value
+        cdef int overflow
         cdef fmpz_t tmpfz
         cdef fmpq_t tmpfq, tmpfq1
         cdef RealBall arb_a, arb_z
@@ -526,11 +533,16 @@ cdef class Polynomial_rational_flint(Polynomial):
                 sig_off()
                 return r
             elif isinstance(a, int):
+                # Convert before entering the signal block. Larger Python
+                # integers can use the arbitrary-precision Integer path.
+                value = PyLong_AsLongAndOverflow(a, &overflow)
+                if overflow:
+                    return self(ZZ(a))
                 r = Rational.__new__(Rational)
                 sig_str("FLINT exception")
                 fmpz_init(tmpfz)
                 fmpq_init(tmpfq)
-                fmpz_set_si(tmpfz, PyLong_AsLong(a))
+                fmpz_set_si(tmpfz, value)
                 fmpq_poly_evaluate_fmpz(tmpfq, self._poly, tmpfz)
                 fmpq_get_mpq(r.value, tmpfq)
                 fmpq_clear(tmpfq)
