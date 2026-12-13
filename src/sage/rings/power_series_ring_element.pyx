@@ -190,14 +190,29 @@ cdef bint _dense_padic(PowerSeries f) except -1:
             and (R.is_capped_relative() or R.is_capped_absolute()))
 
 
-cdef void _check_square_cap(PowerSeries f) except *:
-    # In a capped absolute ring even omitted terms are known only
-    # modulo the cap. A shift or division by a nonunit can expose them.
-    if f.prec() == 0 or not _dense_padic(f):
-        return
+cdef void _check_square_cap(PowerSeries f, bint all=False) except *:
+    # At a fixed or absolute cap a nonzero constant can square to
+    # zero. The visible order can even be odd for a perfect square.
     R = f.base_ring()
-    if R.is_capped_absolute() and (f.valuation() > 0
-            or (f.prec() > 1 and (R.prime() == 2 or f[0].valuation() > 0))):
+    if not hasattr(R, 'precision_cap') or f.prec() == 0:
+        return
+    from sage.rings.padics.padic_generic import pAdicGeneric
+    if not isinstance(R, pAdicGeneric):
+        return
+    if R.is_fixed_mod() or R.is_capped_absolute():
+        # With fixed modulus the literal zero itself is one root.
+        if not all and R.is_fixed_mod() and f.valuation() is infinity:
+            return
+        if f.valuation() > 0:
+            from sage.rings.padics.precision_error import PrecisionError
+            raise PrecisionError("a coefficient at the cap may affect the square root")
+        # A pair of signs need not exhaust the roots at fixed modulus.
+        if all and R.is_fixed_mod() and (R.prime() == 2 or f[0].valuation() > 0):
+            raise NotImplementedError("all roots with nonunit derivative at fixed modulus")
+    # An omitted coefficient is known only at the absolute cap.
+    # Dividing by a nonunit derivative can expose its uncertainty.
+    if (R.is_capped_absolute() and f.prec() > 1
+            and (R.prime() == 2 or f[0].valuation() > 0)):
         from sage.rings.padics.precision_error import PrecisionError
         raise PrecisionError("a coefficient at the cap may affect the square root")
 
@@ -2059,6 +2074,72 @@ cdef class PowerSeries(AlgebraElement):
             sage: R.zero().square_root(), O(t^6).square_root()
             (0, O(t^3))
 
+        Even the exact zero may have nonzero square roots::
+
+            sage: S.<u> = Zmod(4)[[]]
+            sage: S(2)^2 == 0
+            True
+            sage: S.zero().sqrt(all=True)
+            Traceback (most recent call last):
+            ...
+            NotImplementedError: all roots not implemented over a non-integral domain
+
+        A nonzero root can disappear on squaring at fixed modulus.
+        In particular, a visible odd order need not rule out a square::
+
+            sage: # needs sage.rings.padics
+            sage: A.<t> = ZpFM(2, 8)[[]]
+            sage: A(16) != 0 and A(16)^2 == 0
+            True
+            sage: z = A.zero()
+            sage: z.is_square(), z.sqrt(), z.square_root(), z.nth_root(2)
+            (True, 0, 0, 0)
+            sage: A.zero().sqrt(all=True)
+            Traceback (most recent call last):
+            ...
+            PrecisionError: a coefficient at the cap may affect the square root
+            sage: f = (16 + t)^2
+            sage: f.valuation()
+            1
+            sage: f.is_square()
+            Traceback (most recent call last):
+            ...
+            PrecisionError: a coefficient at the cap may affect the square root
+            sage: f.square_root()
+            Traceback (most recent call last):
+            ...
+            PrecisionError: a coefficient at the cap may affect the square root
+            sage: f.nth_root(2)
+            Traceback (most recent call last):
+            ...
+            PrecisionError: a coefficient at the cap may affect the square root
+            sage: A(127)^2 == 1 and A(127) not in [A(1), A(-1)]
+            True
+            sage: A.one().sqrt(all=True)
+            Traceback (most recent call last):
+            ...
+            NotImplementedError: all roots with nonunit derivative at fixed modulus
+            sage: B = PowerSeriesRing(ZpCA(3, 8), 't', sparse=True)
+            sage: B.zero().sqrt()
+            Traceback (most recent call last):
+            ...
+            PrecisionError: a coefficient at the cap may affect the square root
+
+        The nonconstant series below squares to one modulo 256.
+        Both possible signs of its linear coefficient differ from
+        zero at the available precision, even with sparse storage::
+
+            sage: # needs sage.rings.padics
+            sage: T.<s> = PowerSeriesRing(ZpCA(2, 8), sparse=True)
+            sage: f = T([1], prec=4)
+            sage: y = 1 + 128*s
+            sage: y^2 == f and y[1] != 0
+            True
+            sage: f.sqrt(all=True)
+            Traceback (most recent call last):
+            ...
+            PrecisionError: a coefficient at the cap may affect the square root
+
         Check :issue:`30655`::
 
             sage: t = polygen(QQ, 't')
@@ -2073,7 +2154,9 @@ cdef class PowerSeries(AlgebraElement):
 
         - William Stein
         """
-        _check_square_cap(self)
+        _check_square_cap(self, all)
+        if all and not self.base_ring().is_integral_domain():
+            raise NotImplementedError('all roots not implemented over a non-integral domain')
         if self.is_zero():
             _check_zero_root(self)
             # Over a domain, ord(g^2) >= n iff ord(g) >= ceil(n/2).
@@ -2090,8 +2173,6 @@ cdef class PowerSeries(AlgebraElement):
             return ans
 
         _check_root_prefix(self)
-        if all and not self.base_ring().is_integral_domain():
-            raise NotImplementedError('all roots not implemented over a non-integral domain')
 
         formal_sqrt = False
         u = self.valuation_zero_part()
@@ -2287,6 +2368,20 @@ cdef class PowerSeries(AlgebraElement):
             sage: O(x^4).nth_root(4)
             O(x^1)
 
+        For a zero tail over a domain use the longest common
+        prefix of roots of square lifts. Respect a shorter request
+        even when using the conservative length over another ring::
+
+            sage: R.<t> = QQ[[]]
+            sage: O(t^7).nth_root(2)
+            O(t^4)
+            sage: A = cartesian_product([GF(2), GF(3)])
+            sage: S = PowerSeriesRing(A, 't')
+            sage: [S([], prec=n).nth_root(2).prec() for n in (6, 7)]
+            [3, 3]
+            sage: S([], prec=7).nth_root(2, prec=1).prec()
+            1
+
         Check precision on higher valuation series::
 
             sage: (x^5+x^6+O(x^7)).nth_root(5)
@@ -2303,8 +2398,17 @@ cdef class PowerSeries(AlgebraElement):
             _check_zero_root(self)
             if val is infinity:
                 return self
-            if n == 2 and self.base_ring().is_integral_domain():
-                limit = (val + 1) // 2
+            if n == 2:
+                # The old floor is sufficient for a single zero choice.
+                # Some rings cannot decide the domain test. An even
+                # cutoff does not require the test at all.
+                limit = val // 2
+                if val % 2:
+                    try:
+                        if self.base_ring().is_integral_domain():
+                            limit += 1
+                    except NotImplementedError:
+                        pass
                 return self.parent()(0).O(limit if prec is None else min(prec, limit))
             return self.parent()(0).O(val // n)
 
