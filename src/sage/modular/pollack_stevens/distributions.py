@@ -243,7 +243,7 @@ class OverconvergentDistributions_abstract(Module):
     - ``character`` -- ``None`` or Dirichlet character
     - ``adjuster`` -- ``None`` or a way to specify the action among different conventions
     - ``act_on_left`` -- boolean (default: ``False``)
-    - ``dettwist`` -- ``None`` or integer (twist by determinant); ignored for Symk spaces
+    - ``dettwist`` -- ``None`` or integer (twist by determinant)
     - ``act_padic`` -- boolean (default: ``False``); if ``True``, will allow
       action by `p`-adic matrices
     - ``implementation`` -- string (default: ``None``); either automatic (if ``None``),
@@ -490,7 +490,10 @@ class OverconvergentDistributions_abstract(Module):
             p = pp
         elif p != pp:
             raise ValueError("Inconsistent primes")
-        return OverconvergentDistributions(k=self._k, p=p, prec_cap=M, base=new_base_ring, character=self._character, adjuster=self._adjuster, act_on_left=self._act.is_left())
+        return OverconvergentDistributions(k=self._k, p=p, prec_cap=M, base=new_base_ring,
+                                           character=self._character, adjuster=self._adjuster,
+                                           act_on_left=self._act.is_left(),
+                                           dettwist=self._dettwist)
 
     @cached_method
     def approx_module(self, M=None):
@@ -739,7 +742,9 @@ class Symk_class(OverconvergentDistributions_abstract):
             sage: D2.base_ring()
             7-adic Field with capped relative precision 20
         """
-        return Symk(k=self._k, base=new_base_ring, character=self._character, adjuster=self._adjuster, act_on_left=self._act.is_left())
+        return Symk(k=self._k, base=new_base_ring, character=self._character,
+                    adjuster=self._adjuster, act_on_left=self._act.is_left(),
+                    dettwist=self._dettwist)
 
     def base_extend(self, new_base_ring):
         r"""
@@ -843,7 +848,11 @@ class OverconvergentDistributions_class(OverconvergentDistributions_abstract):
             sage: D2.base_ring()
             7-adic Field with capped relative precision 20
         """
-        return OverconvergentDistributions(k=self._k, p=self._p, prec_cap=self._prec_cap, base=new_base_ring, character=self._character, adjuster=self._adjuster, act_on_left=self._act.is_left())
+        return OverconvergentDistributions(k=self._k, p=self._p, prec_cap=self._prec_cap,
+                                           base=new_base_ring, character=self._character,
+                                           adjuster=self._adjuster,
+                                           act_on_left=self._act.is_left(),
+                                           dettwist=self._dettwist)
 
     def specialize(self, new_base_ring=None):
         """
@@ -864,9 +873,27 @@ class OverconvergentDistributions_class(OverconvergentDistributions_abstract):
             True
             sage: D2 = D.specialize(QQ); D2
             Sym^0 Q^2
+
+        The determinant twist is part of the action. Specialization
+        commutes with the action of an integral matrix here::
+
+            sage: K = Qp(3, 14)
+            sage: D = OverconvergentDistributions(2, 3, 4, base=K, dettwist=-1)
+            sage: x = D([1, 0, 0, 0])
+            sage: g = [1, 1, 0, 3]
+            sage: x.act_right(g).specialize() == x.specialize().act_right(g)
+            True
+            sage: V = D.specialize()
+            sage: V.lift(M=4) is D
+            True
+            sage: V.change_ring(QQ)
+            Sym^2 Q^2 * det^-1
+            sage: D.change_ring(Qp(3, 20)).specialize().change_ring(QQ) is V.change_ring(QQ)
+            True
         """
         if self._character is not None:
             raise NotImplementedError
         if new_base_ring is None:
             new_base_ring = self.base_ring()
-        return Symk(k=self._k, base=new_base_ring, adjuster=self._adjuster, act_on_left=self._act.is_left())
+        return Symk(k=self._k, base=new_base_ring, adjuster=self._adjuster,
+                    act_on_left=self._act.is_left(), dettwist=self._dettwist)
