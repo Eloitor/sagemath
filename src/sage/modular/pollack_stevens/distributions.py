@@ -685,12 +685,25 @@ class Symk_class(OverconvergentDistributions_abstract):
             Sym^6 Q^2 twisted by Dirichlet character modulo 7 of conductor 7 mapping 3 |--> -1
             sage: Symk(6,character=DirichletGroup(7,QQ).0,dettwist=3)
             Sym^6 Q^2 * det^3 twisted by Dirichlet character modulo 7 of conductor 7 mapping 3 |--> -1
+
+        TESTS:
+
+        In a tower of `p`-adic extensions only the absolute degree
+        determines whether to use the abbreviation for the base field::
+
+            sage: K.<i> = Qq(7^2, 10)
+            sage: x = polygen(K)
+            sage: L.<w> = K.extension(x^2 + 7*x + 7)
+            sage: repr(Symk(2, base=L)) == 'Sym^2 (%s)^2' % L
+            True
+            sage: Symk(2, base=Qp(7)), Symk(2, base=Zp(7))
+            (Sym^2 Q_7^2, Sym^2 Z_7^2)
         """
         if self.base_ring() is QQ:
             V = 'Q^2'
         elif self.base_ring() is ZZ:
             V = 'Z^2'
-        elif isinstance(self.base_ring(), pAdicGeneric) and self.base_ring().degree() == 1:
+        elif isinstance(self.base_ring(), pAdicGeneric) and self.base_ring().absolute_degree() == 1:
             if self.base_ring() in Fields():
                 V = 'Q_%s^2' % self._p
             else:
