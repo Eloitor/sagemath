@@ -547,6 +547,19 @@ cdef class LaurentSeries(AlgebraElement):
             sage: f[:2]
             -5*t^-10 + 1/3 + t + O(t^5)
 
+        The cutoff is an exponent in the Laurent series, independent of
+        how many powers of the variable have been factored out::
+
+            sage: t[:2]
+            t
+            sage: f = t + t^2 + O(t^4)
+            sage: f[:2]
+            t + O(t^4)
+            sage: f[:3]
+            t + t^2 + O(t^4)
+            sage: f[:]
+            t + t^2 + O(t^4)
+
         Any other kind of slicing is an error, see :issue:`18940`::
 
             sage: f[-10:2:2]
@@ -565,9 +578,10 @@ cdef class LaurentSeries(AlgebraElement):
                 raise IndexError("polynomial slicing with a step is not defined")
             if start is not None:
                 raise IndexError("polynomial slicing with a start is not defined")
-            if stop > self.__u.degree() or stop is None:
-                stop = self.__u.degree()
-            f = self.__u[:stop - self.__n]
+            if stop is None:
+                return self
+            # The power series handles its own upper bound.
+            f = self.__u[:max(0, stop - self.__n)]
             return type(self)(self._parent, f, self.__n)
 
         return self.__u[i - self.__n]
