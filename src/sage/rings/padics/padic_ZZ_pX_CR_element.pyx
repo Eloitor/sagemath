@@ -304,6 +304,8 @@ cdef class pAdicZZpXCRElement(pAdicZZpXElement):
             (w + O(w^2), O(w^2), O(w^2))
             sage: A(K.gen(), 2)
             w + O(w^2)
+            sage: A(K.gen(), 2, relprec=0)
+            O(w)
         """
         pAdicZZpXElement.__init__(self, parent)
         self.relprec = 0
@@ -1152,8 +1154,8 @@ cdef class pAdicZZpXCRElement(pAdicZZpXElement):
             self._set_inexact_zero(absprec)
             return 0
         self._set_from_ZZ_pX_part1(poly)
-        if absprec <= self.ordp:
-            self._set_inexact_zero(absprec)
+        if absprec <= self.ordp or relprec == 0:
+            self._set_inexact_zero(min(absprec, self.ordp))
         else:
             self._set_prec_rel(min(absprec, self.ordp + relprec))
             self._set_from_ZZ_pX_part2(poly)
