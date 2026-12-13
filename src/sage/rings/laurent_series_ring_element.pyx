@@ -119,6 +119,19 @@ cdef class LaurentSeries(AlgebraElement):
             Laurent Series Ring in s over Finite Field of size 5
             sage: parent(S(t)[1])
             Finite Field of size 5
+
+        Cancellation gives the same exact zero at every shift::
+
+            sage: L.<t> = LaurentSeriesRing(QQ)
+            sage: t - t in {L.zero()}
+            True
+            sage: (t^-3 - t^-3).degree() == L.zero().degree()
+            True
+            sage: (t^2 * O(t^3)).prec()
+            5
+            sage: K = Qp(3, 10)                                                         # needs sage.rings.padics
+            sage: LaurentSeriesRing(K, 't')([K(0, 3)], -1).list()                       # needs sage.rings.padics
+            [O(3^3)]
         """
         AlgebraElement.__init__(self, parent)
 
@@ -148,7 +161,9 @@ cdef class LaurentSeries(AlgebraElement):
 
         # self is that t^n * u:
         if not f:
-            if n is infinity:
+            # Exact zero has no distinguished shift. For a finite tail
+            # or an inexact coefficient the shift can carry information.
+            if n is infinity or (f.prec() is infinity and f.base_ring().is_exact()):
                 self.__n = 0
                 self.__u = parent._power_series_ring.zero()
             else:
