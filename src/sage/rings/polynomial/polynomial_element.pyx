@@ -12901,6 +12901,43 @@ cdef class Polynomial_generic_dense_inexact(Polynomial_generic_dense):
                 return term._mul_generic(self)
         return Polynomial_generic_dense._mul_term(self, term, term_on_right)
 
+    cpdef Polynomial _new_constant_poly(self, a, Parent P):
+        r"""
+        Embed a base element without increasing its precision.
+
+        TESTS::
+
+            sage: # needs sage.rings.padics
+            sage: K.<a> = Qq(9, 10)
+            sage: R.<t> = K[]
+            sage: z = K.zero().add_bigoh(3)
+            sage: R(z).list(), R(K.zero()).list()
+            ([O(3^3)], [])
+            sage: R.coerce_map_from(K).section()(R(z))
+            O(3^3)
+            sage: ((t + z) * (t + 1))[1]
+            1 + O(3^3)
+
+        The base zero can itself have finite precision::
+
+            sage: # needs sage.rings.padics
+            sage: A.<b> = Zq(9, 10, type='capped-abs')
+            sage: S.<s> = A[]
+            sage: S(A.zero()).list(), S(A.zero().add_bigoh(3)).list()
+            ([], [O(3^3)])
+
+        This also applies to power series coefficients::
+
+            sage: A.<u> = GF(3)[[]]
+            sage: R.<t> = A[]
+            sage: (O(u^3) + t).constant_coefficient()
+            O(u^3)
+        """
+        # An empty list returns the base ring's zero on lookup.
+        if a or a.precision_absolute() != P._base.zero().precision_absolute():
+            return self._new_c([a], P)
+        return self._new_c([], P)
+
     cdef int _normalize(self) except -1:
         r"""
         TESTS::
