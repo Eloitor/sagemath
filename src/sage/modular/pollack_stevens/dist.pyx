@@ -1429,6 +1429,21 @@ cdef class WeightKAction_vector(WeightKAction):
             sage: v = mu.act_right([1, 0, 3, 1]).normalize()
             sage: v.moment(1).precision_absolute(), v.moment(1) == K(1/12)
             (2, True)
+
+        A determinant twist can introduce a denominator even when the
+        first substitution is affine.  Its effect on the unrecorded
+        moments matters at the next substitution.  Here the first
+        action sends the mass at zero to the mass at one divided by 3.
+        For weight parameter 2, the next third moment is 1/12::
+
+            sage: D = OverconvergentDistributions(2, 3, 4, base=K, dettwist=-1)
+            sage: mu = D([1, 0, 0, 0])
+            sage: v = mu.act_right([1, 1, 0, 3])
+            sage: y = v.act_right([1, 0, 3, 1]).moment(3)
+            sage: y.precision_absolute(), y == K(1/12)
+            (0, True)
+            sage: y == mu.act_right([4, 1, 9, 3]).moment(3)
+            True
         """
         # if g is a matrix it needs to be immutable
         # hashing on arithmetic_subgroup_elements is by str
@@ -1444,26 +1459,44 @@ cdef class WeightKAction_vector(WeightKAction):
         v_moments = v._moments
         n = len(v_moments)
         ans._moments = v_moments * self.acting_matrix(g, n)
+        ans.ordp = v.ordp
         # Truncation omits the rows i >= n. For a unit a and u = v(c),
         # each choice of r factors d*y from (b+d*y)^j contributes
         # at least (i-r)*u + (j-r)*v(b) + r*v(d) in row i.
         # The unscaled omitted moments are assumed integral. Only
         # columns of degree < n can be used without this error term.
         R = v.parent().base_ring()
-        if n and not self._symk and isinstance(R, pAdicGeneric):
+        if not self._symk and isinstance(R, pAdicGeneric):
             a, b, c, d = self._adjuster(g.matrix())
             a, b, c, d = map(R, (a, b, c, d))
             u = c.valuation()
-            if u < Infinity and u > 0 and a.valuation() == 0:
+            if u <= 0 or a.valuation() != 0:
+                return ans
+            extra = 0
+            if self._dettwist is not None:
+                extra = self._dettwist * (a * d - b * c).valuation()
+            if n and u < Infinity:
                 gain = min(u + b.valuation(), d.valuation())
-                extra = 0
-                if self._dettwist is not None:
-                    extra = self._dettwist * (a * d - b * c).valuation()
                 start = self._k + 1 if 0 <= self._k < n else 0
                 for j in range(start, n):
                     bound = (n - j) * u + (j * gain if j else 0) + extra
                     y = ans._moments[j]
                     if y.precision_absolute() > bound:
                         ans._moments[j] = y.add_bigoh(bound)
-        ans.ordp = v.ordp
+            if extra < 0 and R.is_field() and min(b.valuation(), d.valuation()) >= 0:
+                # With integral unscaled input, the centred moments of
+                # order j contain det(g)^(j + dettwist), since
+                # (b+d*y)/(a+c*y) - b/a = det(g)*y/(a*(a+c*y)).
+                # Thus if n >= -dettwist and the stored moments are
+                # integral, every omitted moment is integral too.
+                if n >= -self._dettwist:
+                    for x in ans._moments:
+                        if x.valuation() < 0:
+                            break
+                    else:
+                        return ans
+                # ordp counts powers of p, not of a uniformizer.
+                shift = extra // R.absolute_ramification_index()
+                ans._moments *= self._p ** (-shift)
+                ans.ordp += shift
         return ans
