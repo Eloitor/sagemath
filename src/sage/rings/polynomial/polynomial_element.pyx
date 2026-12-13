@@ -2955,6 +2955,23 @@ cdef class Polynomial(CommutativePolynomial):
             Traceback (most recent call last):
             ...
             PrecisionError: the degree of the modulus is not determined
+
+        All units generate the whole ring. In an integral ring with
+        capped absolute precision, leading zeros at the cap can also
+        be omitted before division by a polynomial with unit lead::
+
+            sage: # needs sage.rings.padics
+            sage: pow(t, 0, R(2)), pow(R(1), 3, R(2))
+            (0, 0)
+            sage: A.<a> = Zq(9, 10, type='capped-abs')
+            sage: S.<x> = A[]
+            sage: z = A.zero().add_bigoh(3)
+            sage: pow(x, 2, S([z, 0, 1, 0]))[0].precision_absolute()
+            3
+            sage: pow(x, 2, S([z, 0, 1, z]))
+            Traceback (most recent call last):
+            ...
+            PrecisionError: the degree of the modulus is not determined
         """
         if not isinstance(left, Polynomial):
             return NotImplemented
@@ -2966,14 +2983,25 @@ cdef class Polynomial(CommutativePolynomial):
             except TypeError:
                 raise TypeError("non-integral exponents not supported")
 
-        if modulus is not None and right >= 0 and parent(modulus) == self._parent and hasattr(modulus, 'prec_degree'):
+        if (modulus is not None and right >= 0 and parent(modulus) == self._parent
+                and hasattr(modulus, 'prec_degree')):
             md = modulus.degree()
             if _has_inexact_tail(modulus, md):
-                from sage.rings.padics.precision_error import PrecisionError
-                raise PrecisionError("the degree of the modulus is not determined")
+                # Some extension rings store zeros even at the absolute
+                # cap. Division by a unit cannot expose any further digits.
+                base = self._parent._base
+                if (md >= 0 and isinstance(base, pAdicGeneric)
+                        and base.is_capped_absolute() and not base.is_field()
+                        and modulus[md].is_unit()
+                        and all(modulus[i].precision_absolute() == base.precision_cap()
+                                for i in range(md + 1, modulus.prec_degree() + 1))):
+                    modulus = modulus.truncate(md + 1)
+                else:
+                    from sage.rings.padics.precision_error import PrecisionError
+                    raise PrecisionError("the degree of the modulus is not determined")
             if md < 0:
                 raise ZeroDivisionError("modulus must be nonzero")
-            if md == 0 and modulus.leading_coefficient().is_one():
+            if md == 0 and modulus[0].is_unit():
                 return self._parent.zero()
 
         d = self.degree()
