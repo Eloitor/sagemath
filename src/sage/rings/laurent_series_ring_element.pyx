@@ -2063,6 +2063,19 @@ cdef class LaurentSeries(AlgebraElement):
             ...
             ValueError: must not specify t keyword and positional argument
 
+        After cancelling a pole, substitution at zero is possible even
+        if the internal representation still has a negative shift::
+
+            sage: L.<s> = LaurentSeriesRing(QQ)
+            sage: z = s^-1 - s^-1
+            sage: z(L.zero())
+            0
+            sage: w = (s^-1 + O(s^3)) - s^-1
+            sage: w(L.zero())
+            0
+            sage: w(O(s^4))
+            O(s^12)
+
         It is only possible to substitute elements of positive valuation::
 
             sage: f(t^-2)
@@ -2102,6 +2115,11 @@ cdef class LaurentSeries(AlgebraElement):
 
         if len(x) == 0:
             return self
+
+        # A cancelled pole can leave a zero power series times a
+        # negative power. Avoid inverting the argument in that case.
+        if self.__n < 0 and not self and self.prec() >= 0 and self.base_ring().is_exact():
+            return self.power_series()(*x)
 
         if isinstance(x[0], tuple):
             x = x[0]
