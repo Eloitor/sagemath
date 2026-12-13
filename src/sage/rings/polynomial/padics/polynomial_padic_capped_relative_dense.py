@@ -751,18 +751,54 @@ class Polynomial_padic_capped_relative_dense(Polynomial_generic_cdv, Polynomial_
             sage: P.<x> = Zp(3, 10)[]
             sage: (P([0, z]) >> 1).list()
             [O(3^3)]
+
+        Exact padding must not make the degree uncertain, whether or
+        not the coefficient list is cached::
+
+            sage: g = R([1, 0])
+            sage: (g << 1).degree(secure=True)
+            1
+            sage: h = g + R.zero()
+            sage: (h << 1).degree(secure=True)
+            1
+            sage: len(h.list()), (h << 1).degree(secure=True)
+            (1, 1)
+            sage: (R([1, z, 0]) << 1).degree(secure=True)
+            Traceback (most recent call last):
+            ...
+            PrecisionError: the leading coefficient is indistinguishable from 0
+
+        Dropping the constant term can increase the common valuation::
+
+            sage: (R([1, 9, 0]) >> 1).valuation(0)
+            2
         """
         n = index(n)
         if not n or self._valbase is infinity:
             return self
-        # A polynomial of apparent degree -1 can still store coefficients.
-        # Avoid populating the original cache, which can omit exact padding.
-        coeffs = self._list if self._list is not None else copy.copy(self).list(copy=False)
-        if n > 0:
-            coeffs = [self.base_ring().zero()] * n + coeffs
-        else:
-            coeffs = coeffs[-n:]
-        return self.parent()(coeffs, check=False)
+
+        # Exact trailing zeros may be present even if _list omits them.
+        stop = len(self._relprecs)
+        while stop and self._relprecs[stop - 1] is infinity:
+            stop -= 1
+        if not stop or n <= -stop:
+            return self.parent().zero()
+
+        # Shift the integer representative and its precision data together.
+        # A right shift can raise the common valuation.
+        first = max(0, -n)
+        precs = [infinity] * n + self._relprecs[first:stop]
+        coeffs = None
+        if self._list is not None:
+            coeffs = [self.base_ring().zero()] * n + self._list[first:stop]
+        vals = None
+        if self._valaddeds is not None:
+            vals = [infinity] * n + self._valaddeds[first:stop]
+        data = (self._poly.shift(n), self._valbase, precs,
+                n > 0 and self._normalized, vals, coeffs)
+        result = Polynomial_padic_capped_relative_dense(self.parent(), data, construct=True)
+        result._normalize()
+        return result
 
     def __pari__(self, variable=None):
         """
