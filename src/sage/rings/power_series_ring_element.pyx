@@ -2514,6 +2514,28 @@ cdef class PowerSeries(AlgebraElement):
 
             sage: a.solve_linear_de(prec=5, b=b, f0=3/5)
              3/5 + 21/5*t + 33/10*t^2 - 38/15*t^3 + 11/24*t^4 + O(t^5)
+
+        TESTS:
+
+        The recursive divisions can give elements of the fraction field.
+        Return the coefficients to the base ring before constructing a
+        PARI series, even for division by one::
+
+            sage: S.<s> = PowerSeriesRing(ZZ, implementation='pari')
+            sage: S(1).solve_linear_de(prec=2)
+            1 + s + O(s^2)
+            sage: S(1).solve_linear_de(prec=3)
+            Traceback (most recent call last):
+            ...
+            TypeError: no conversion of this rational to integer
+
+        An integral solution can also require division by the residue
+        characteristic::
+
+            sage: T.<u> = PowerSeriesRing(Zp(3, 10), implementation='pari')             # needs sage.rings.padics
+            sage: f = T(0).solve_linear_de(prec=4, b=1+2*u+3*u^2, f0=0)                 # needs sage.rings.padics
+            sage: f.parent() is T and f.prec() == 4 and f == u + u^2 + u^3              # needs sage.rings.padics
+            True
         """
         if b is None:
             b = self._parent(0)
@@ -3024,7 +3046,9 @@ def _solve_linear_de(R, N, L, a, b, f0):
         # base case
         if N == 0:
             return [f0]
-        return [b[0] / N]
+        # Division may return an element of the fraction field even when
+        # the coefficient belongs to the base ring.
+        return [R.base_ring()(b[0] / N)]
 
     L2 = (L + 1) >> 1    # ceil(L/2)
 
