@@ -146,17 +146,47 @@ def norm_unram(self, base=None):
 
         sage: R.<a> = Zq(4)
         sage: (a - a).norm()
-        O(2^20)
+        O(2^40)
+
+    Multiply the valuation of a zero ball by the residue degree,
+    including for negative absolute precision::
+
+        sage: K.<b> = Qq(9, 8)
+        sage: K(0, -2).norm(), K(0, 3).norm(), K(0).norm()
+        (O(3^-4), O(3^6), 0)
+        sage: A.<c> = ZqCA(27, 8)
+        sage: A(0, 3).norm()
+        O(3^8)
+
+    A shorter fixed modulus upstairs can still determine the norm
+    of a nonunit at the full ground precision::
+
+        sage: B = ZpFM(3, 6)
+        sage: U.<i> = B.extension(polygen(ZZ)^2 + 1, prec=4, implementation='FLINT')
+        sage: U(0).norm(), U(9).norm() == 81
+        (0, True)
+        sage: U(3).norm()
+        Traceback (most recent call last):
+        ...
+        PrecisionError: insufficient precision for a fixed-modulus norm
     """
     if base is not None:
         if base is self.parent():
             return self
         else:
             raise NotImplementedError
+    ground = self.parent().ground_ring()
+    if ground.is_fixed_mod() and self.precision_absolute() < ground.precision_cap():
+        # A change by O(p^N) in one factor leaves d-1 factors of
+        # valuation at least v, with v=N for the zero class.
+        if self.precision_absolute() + (self.parent().relative_f() - 1) * self.valuation() < ground.precision_cap():
+            from sage.rings.padics.precision_error import PrecisionError
+            raise PrecisionError("insufficient precision for a fixed-modulus norm")
     if self._is_exact_zero():
         return self.parent().ground_ring()(0)
     elif self._is_inexact_zero():
-        return self.parent().ground_ring()(0, self.valuation())
+        parent = self.parent()
+        return parent.ground_ring()(0, parent.relative_f() * self.valuation())
     if self.valuation() == 0:
         return self.parent().ground_ring()(self.matrix_mod_pn().det())
     else:
@@ -225,12 +255,27 @@ def trace_unram(self, base=None):
         sage: R.<a> = Zq(4)
         sage: (a - a).trace()
         O(2^20)
+
+    The same two lifts can have equal norms but different traces::
+
+        sage: B = ZpFM(3, 6)
+        sage: U.<i> = B.extension(polygen(ZZ)^2 + 1, prec=4, implementation='FLINT')
+        sage: U(9) == U(90), B(9^2) == B(90^2), B(18) == B(180)
+        (True, True, False)
+        sage: U(9).trace()
+        Traceback (most recent call last):
+        ...
+        PrecisionError: insufficient precision for a fixed-modulus trace
     """
     if base is not None:
         if base is self.parent():
             return self
         else:
             raise NotImplementedError
+    ground = self.parent().ground_ring()
+    if ground.is_fixed_mod() and self.precision_absolute() < ground.precision_cap():
+        from sage.rings.padics.precision_error import PrecisionError
+        raise PrecisionError("insufficient precision for a fixed-modulus trace")
     if self._is_exact_zero():
         return self.parent().ground_ring()(0)
     elif self._is_inexact_zero():
