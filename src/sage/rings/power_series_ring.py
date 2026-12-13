@@ -696,12 +696,28 @@ class PowerSeriesRing_generic(UniqueRepresentation, Parent, Nonexact):
             True
             sage: A.has_coerce_map_from(LazyPowerSeriesRing(ZZ, 'x'))
             True
+
+        A power series and its polynomial subring can require
+        incompatible generator images when names coincide::
+
+            sage: B = PowerSeriesRing(QQ['x'], 'x')
+            sage: S = PowerSeriesRing(ZZ, 'x')
+            sage: B.has_coerce_map_from(ZZ['x']), B.has_coerce_map_from(S)
+            (True, False)
+            sage: B(S.gen()).degree(), B(ZZ['x'].gen()).degree()
+            (1, 0)
         """
         if self.base_ring().has_coerce_map_from(S):
             return True
         if (isinstance(S, (PolynomialRing_generic, PowerSeriesRing_generic, LazyPowerSeriesRing))
                 and self.base_ring().has_coerce_map_from(S.base_ring())
                 and self.variable_names() == S.variable_names()):
+            # If only the polynomials embed in the base, their
+            # generator already maps to a scalar here. It cannot
+            # also map to the outer series generator by coercion.
+            if (isinstance(S, PowerSeriesRing_generic)
+                    and self.base_ring().has_coerce_map_from(S._poly_ring())):
+                return False
             return True
 
     def _magma_init_(self, magma):

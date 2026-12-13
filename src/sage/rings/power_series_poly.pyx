@@ -40,6 +40,38 @@ cdef class PowerSeries_poly(PowerSeries):
             sage: a*b
             1 + O(t^5)
 
+        The variable of a series that coerces into the coefficient
+        ring stays in that ring, together with its precision::
+
+            sage: A = PowerSeriesRing(ZZ, 's', sparse=True)
+            sage: B = PowerSeriesRing(QQ, 's')
+            sage: U = PowerSeriesRing(B, 'u')
+            sage: f = A([1, 0, 5], prec=6)
+            sage: g = U.coerce_map_from(A)(f)
+            sage: g[0], g[0].prec(), g.prec()
+            (1 + 5*s^2 + O(s^6), 6, +Infinity)
+            sage: U(f, prec=2)[0].prec(), U(f, prec=2).prec()
+            (6, 2)
+
+        In a change of coefficients, truncate in the series variable
+        without adding terms beyond the input precision::
+
+            sage: B(f, prec=1), B(f, prec=9)
+            (1 + O(s), 1 + 5*s^2 + O(s^6))
+            sage: A(B([1, 0, 1/2]), prec=2)
+            1 + O(s^2)
+
+        A polynomial coefficient ring may have the name of the
+        input series. It cannot absorb its unknown tail::
+
+            sage: V = PowerSeriesRing(QQ['s'], 'u')
+            sage: V(f).list(), V(f).prec()
+            ([1, 0, 5], 6)
+            sage: V(f, prec=1)[0], V(f).add_bigoh(1)[0]
+            (1, 1)
+            sage: V(f.polynomial()).list()
+            [5*s^2 + 1]
+
         Check that :issue:`22216` is fixed::
 
             sage: R.<T> = PowerSeriesRing(QQ)
@@ -57,8 +89,22 @@ cdef class PowerSeries_poly(PowerSeries):
             elif (<Element>f)._parent == R.base_ring():
                 f = R([f])
             elif isinstance(f, PowerSeries):  # not only PowerSeries_poly
-                prec = (<PowerSeries>f)._prec
-                f = R(f.polynomial())
+                # Respect the base-ring case of _coerce_map_from_ even
+                # when a change of coefficients or storage is needed.
+                if R.base_ring().has_coerce_map_from((<Element>f)._parent):
+                    f = R([R.base_ring().coerce(f)])
+                else:
+                    p = f.polynomial()
+                    if prec < (<PowerSeries>f)._prec:
+                        # Discard the tail before converting coefficients.
+                        p = p.truncate(prec)
+                    else:
+                        prec = (<PowerSeries>f)._prec
+                    # A map on polynomials alone does not make the
+                    # series a scalar. Convert the coefficients instead.
+                    if R.base_ring().has_coerce_map_from(p.parent()):
+                        p = p.monomial_coefficients() if p.parent().is_sparse() else p.list()
+                    f = R(p)
             else:
                 if f:
                     f = R(f, check=check)
