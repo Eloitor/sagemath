@@ -92,6 +92,21 @@ cdef class ntl_ZZ_pX():
             [0 0 0 0 0 0 0 0 0 0 5]
             sage: g[10]
             5
+
+        When changing modulus, converting the list of coefficients
+        gives the same result as converting the whole polynomial::
+
+            sage: f = ntl.ZZ_pX([7, 2], 8)
+            sage: g = ntl.ZZ_pX(f.list(), 2)
+            sage: g, g.degree()
+            ([1], 0)
+            sage: g == f.convert_to_modulus(ntl.ZZ_pContext(2))
+            True
+            sage: g[1] = f[1]
+            sage: g
+            [1]
+            sage: ntl.ZZ_pX((f[0], ntl.ZZ_p(4, 9), 5), 3)
+            [1 1 2]
         """
         if modulus is None:
             raise ValueError("You must specify a modulus when creating a ZZ_pX.")
@@ -104,7 +119,7 @@ cdef class ntl_ZZ_pX():
             self.x = (<ntl_ZZ_pX>v).x
         elif isinstance(v, (list, tuple, xrange)):
             for i, x in enumerate(v):
-                if not isinstance(x, ntl_ZZ_p):
+                if not isinstance(x, ntl_ZZ_p) or (<ntl_ZZ_p>x).c is not self.c:
                     cc = ntl_ZZ_p(x, self.c)
                     self.c.restore_c()
                 else:

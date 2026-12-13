@@ -104,6 +104,18 @@ cdef class ntl_ZZ_p():
             sage: ntl.ZZ_p('-1', c)
             10
 
+        A change of modulus takes the least nonnegative representative
+        of the input and reduces it modulo the new modulus::
+
+            sage: x = ntl.ZZ_p(-1, 8)
+            sage: y = ntl.ZZ_p(x, 2)
+            sage: y.lift(), y + 1
+            (1, 0)
+            sage: ntl.ZZ_p(x, 3), ntl.ZZ_p(x, 16), x
+            (1, 7, 7)
+            sage: ntl.ZZ_p(ntl.ZZ_p(2^100 + 3, 2^101), 2^100)
+            3
+
         AUTHOR: Joel B. Mohler (2007-06-14)
         """
         if modulus is None:
@@ -114,7 +126,10 @@ cdef class ntl_ZZ_p():
         cdef ZZ_c temp, num, den
         if v is not None:
             if isinstance(v, ntl_ZZ_p):
-                self.x = (<ntl_ZZ_p>v).x
+                if (<ntl_ZZ_p>v).c is self.c:
+                    self.x = (<ntl_ZZ_p>v).x
+                else:
+                    self.x = ZZ_to_ZZ_p(ZZ_p_rep((<ntl_ZZ_p>v).x))
             elif isinstance(v, int):
                 PyLong_to_ZZ(&temp, v)
                 self.x = ZZ_to_ZZ_p(temp)
