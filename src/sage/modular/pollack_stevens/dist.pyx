@@ -680,6 +680,60 @@ cdef class Dist(ModuleElement):
         #     mu *= p**(-val)
         return mu
 
+    def precision_filtration(self):
+        r"""
+        Return the absolute filtration bound supported by the stored moments.
+
+        For a vector of length `n` with overall factor `p^s`, let `a_i`
+        be the absolute precision of unscaled entry `i` in uniformizer
+        digits. If the absolute ramification index is `e`, the result is
+
+        .. MATH::
+
+            s + \min\bigl(\{n\} \cup
+            \{i + \lfloor a_i/e\rfloor : 0 \leq i < n\}\bigr).
+
+        This measures the recorded errors, assuming the usual bound
+        on omitted moments. It uses the stored factor separately.
+        Computing a scaled moment in a capped absolute ring can lose
+        further digits. For an exact base ring return the nominal bound.
+
+        EXAMPLES::
+
+            sage: K = Qp(3, 12)
+            sage: D = OverconvergentDistributions(0, 3, 4, base=K)
+            sage: v = D([1, 1 + O(3^2), 1, 1])
+            sage: v.precision_absolute(), v.precision_filtration()
+            (4, 3)
+            sage: (3*v).precision_filtration(), (K(1/9)*v).precision_filtration()
+            (4, 1)
+            sage: v.reduce_precision(0).precision_filtration()
+            0
+
+        Only full powers of `p` count::
+
+            sage: R.<w> = K.extension(polygen(K)^2 - 3)
+            sage: E = OverconvergentDistributions(0, 3, 4, base=R)
+            sage: u = E([1, w.add_bigoh(5), 1, 1])
+            sage: u.precision_filtration()
+            3
+            sage: u.reduce_precision(3).normalize()._is_malformed()
+            False
+        """
+        R = self.parent().base_ring()
+        if R.is_exact():
+            return self.precision_absolute()
+        if not isinstance(R, pAdicGeneric):
+            raise TypeError("expected an exact or p-adic base ring")
+        e = R.absolute_ramification_index()
+        bound = self.precision_relative()
+        for i in range(bound):
+            a = self._unscaled_moment(i).precision_absolute()
+            # Avoid dividing the infinite precision of exact zeros.
+            if a < e * (bound - i):
+                bound = i + a // e
+        return self.ordp + bound
+
     def _is_malformed(self):
         r"""
         Check that the precision of ``self`` is sensible.
@@ -694,11 +748,7 @@ cdef class Dist(ModuleElement):
             sage: v._is_malformed()
             True
         """
-        n = self.precision_absolute()
-        for i in range(n):
-            if self.moment(i).precision_absolute() < n - i:
-                return True
-        return False
+        return self.precision_filtration() < self.precision_absolute()
 
     def act_right(self, gamma):
         r"""
@@ -1025,9 +1075,10 @@ cdef class Dist_vector(Dist):
         Return the relative precision of this distribution.
 
         The precision is just the number of moments stored, which is
-        also `k+1` in the case of `Sym^k(R)`.  For overconvergent
-        distributions, the precision is the integer `m` so that the
-        sequence of moments is known modulo `Fil^m`.
+        also `k+1` in the case of `Sym^k(R)`. For overconvergent
+        distributions this is the nominal filtration level before
+        scaling. See :meth:`precision_filtration` for the bound
+        obtained from the available digits.
 
         OUTPUT: integer giving the number of moments
 
@@ -1050,8 +1101,9 @@ cdef class Dist_vector(Dist):
         r"""
         Return the absolute precision of this distribution.
 
-        The absolute precision is the sum of the relative precision
-        (number of moments) and the valuation.
+        This nominal precision is the number of stored moments plus the
+        overall valuation shift. Use :meth:`precision_filtration` to check
+        the available digits in the entries.
 
         EXAMPLES::
 
@@ -1074,7 +1126,10 @@ cdef class Dist_vector(Dist):
 
         If the parent is Symk, then normalize has no effect.  If the
         parent is a space of distributions, then normalize reduces the
-        `i`-th moment modulo `p^{N-i}`.
+        `i`-th unscaled moment modulo `p^{N-i}` for a nonnegative shift.
+        For a negative shift `s`, keep up to `N-i-s` digits instead so
+        that division by `p^{-s}` can still leave `N-i` digits. Neither
+        operation increases the precision of a stored entry.
 
         OUTPUT: this distribution, after normalizing
 
@@ -1095,6 +1150,20 @@ cdef class Dist_vector(Dist):
             (1 + O(7^3), 2 + O(7^2), 3 + O(7))
             sage: v.reduce_precision(3).normalize(include_zeroth_moment=False)
             (1 + O(7^5), 2 + O(7^2), 3 + O(7))
+
+        Scaling by `p` preserves the available unscaled digits::
+
+            sage: K = Qp(3, 12)
+            sage: D = OverconvergentDistributions(0, 3, 4, base=K)
+            sage: v = 3 * D([1]*4)
+            sage: v._is_malformed()
+            False
+            sage: v.normalize().moment(3)
+            3 + O(3^2)
+            sage: R.<w> = K.extension(polygen(K)^2 - 3)
+            sage: E = OverconvergentDistributions(0, 3, 4, base=R)
+            sage: [x.precision_absolute() for x in E([1]*4).moments()]
+            [8, 6, 4, 2]
         """
         if not self.parent().is_symk() and self._moments != 0:  # non-classical
             if not self._moments:
@@ -1102,18 +1171,20 @@ cdef class Dist_vector(Dist):
             V = self._moments.parent()
             R = V.base_ring()
             n = self.precision_relative()
+            # A positive shift already accounts for the extra digits
+            # in the absolute precision. Keep guard digits for denominators.
+            target = n - min(self.ordp, 0)
             p = self.parent()._p
-            shift = self.ordp
-            if include_zeroth_moment:
-                if isinstance(R, pAdicGeneric):
-                    self._moments = V([self._moments[i].add_bigoh(n -shift - i) for i in range(n)])
-                else:
-                    self._moments = V([self._moments[i] % (p ** (n -shift - i)) for i in range(n)])
+            start = 0 if include_zeroth_moment else 1
+            entries = self._moments.list()
+            if isinstance(R, pAdicGeneric):
+                e = R.absolute_ramification_index()
+                for i in range(start, n):
+                    entries[i] = entries[i].add_bigoh(e * (target - i))
             else:
-                if isinstance(R, pAdicGeneric):
-                    self._moments = V([self._moments[0]] + [self._moments[i].add_bigoh(n -shift - i) for i in range(1, n)])  # Don't normalize the zeroth moment
-                else:
-                    self._moments = V([self._moments[0]] + [self._moments[i] % (p ** (n -shift- i)) for i in range(1, n)])  # Don't normalize the zeroth moment
+                for i in range(start, n):
+                    entries[i] %= p ** (target - i)
+            self._moments = V(entries)
         return self
 
     def reduce_precision(self, M):
