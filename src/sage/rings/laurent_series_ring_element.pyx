@@ -1834,6 +1834,16 @@ cdef class LaurentSeries(AlgebraElement):
             Traceback (most recent call last):
             ...
             ValueError: cannot differentiate with respect to y
+
+        Differentiating a zero approximation still shifts its cutoff::
+
+            sage: L.<s> = LaurentSeriesRing(QQ)
+            sage: O(s^-5).derivative()
+            O(s^-6)
+            sage: O(s^3).derivative()
+            O(s^2)
+            sage: L.zero().derivative().prec()
+            +Infinity
         """
         if var is not None and var != self._parent.gen():
             try:
@@ -1844,10 +1854,11 @@ cdef class LaurentSeries(AlgebraElement):
             except AttributeError:
                 raise ValueError("cannot differentiate with respect to {}".format(var))
 
-        # compute formal derivative with respect to generator
-        if self.is_zero():
-            return type(self)(self._parent, 0, self.__u.prec() - 1)
-        cdef long m, n = self.__n
+        # A series indistinguishable from zero can still have a finite
+        # cutoff and coefficients of finite precision. Shift those too.
+        cdef long m
+        # Avoid wrapping the exponents at the limits of a C long.
+        cdef object n = self.__n
         a = self.__u.list()
         v = [(n+m)*a[m] for m from 0 <= m < len(a)]
         u = self._parent._power_series_ring(v, self.__u.prec())
