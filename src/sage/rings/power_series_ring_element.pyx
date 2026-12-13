@@ -2609,6 +2609,15 @@ cdef class PowerSeries(AlgebraElement):
             sage: (t + O(t^2)).exp(0)
             O(t^0)
 
+        A constant term indistinguishable from zero can affect every
+        coefficient of the exponential::
+
+            sage: K = Qp(3, 10)                                                         # needs sage.rings.padics
+            sage: R.<t> = PowerSeriesRing(K)                                            # needs sage.rings.padics
+            sage: f = R([K(0, absprec=3), 1], 3)                                        # needs sage.rings.padics
+            sage: f.exp()[0], f.exp()[1]                                                # needs sage.rings.padics
+            (1 + O(3^3), 1 + O(3^3))
+
         Handle nonzero constant term (fixes :issue:`4477`)::
 
             sage: R.<x> = PowerSeriesRing(RR)
@@ -2637,9 +2646,11 @@ cdef class PowerSeries(AlgebraElement):
 
         t = self.derivative().solve_linear_de(prec)
 
-        if not self[0].is_zero():
+        c = self[0]
+        if not c.is_zero() or (_has_padic_precision(self.base_ring()) and
+                               c.precision_absolute() is not infinity):
             try:
-                C = self[0].exp()
+                C = c.exp()
             except AttributeError:
                 raise ArithmeticError("constant term of power series does not support exponentiation")
 
@@ -2689,6 +2700,18 @@ cdef class PowerSeries(AlgebraElement):
             sage: R.<t> = PowerSeriesRing(RR)
             sage: (2 + t).log().exp()
             2.00000000000000 + 1.00000000000000*t + O(t^20)
+
+        The logarithm of an approximate one need not be exactly zero::
+
+            sage: K = Qp(3, 10)                                                         # needs sage.rings.padics
+            sage: R.<t> = PowerSeriesRing(K)                                            # needs sage.rings.padics
+            sage: g = R([K(1, absprec=3), 1], 3)                                        # needs sage.rings.padics
+            sage: g.log()[0]                                                            # needs sage.rings.padics
+            O(3^3)
+            sage: A = Zp(3, 10, type='capped-abs')                                       # needs sage.rings.padics
+            sage: S.<s> = PowerSeriesRing(A)                                            # needs sage.rings.padics
+            sage: S([A(1, absprec=3), 1], 2).log()[0]                                   # needs sage.rings.padics
+            O(3^3)
         """
         if prec is None:
             prec = self._parent.default_prec()
@@ -2696,11 +2719,16 @@ cdef class PowerSeries(AlgebraElement):
         zero = self.parent().zero()
         const_off = zero
 
-        if not self[0].is_one():
-            if self.base_ring() in _Fields and self[0] > 0:
-                const_off = self[0].log()
-            else:
-                raise ArithmeticError("constant term of power series is not 1")
+        c = self[0]
+        if c.is_one():
+            if _has_padic_precision(self.base_ring()):
+                # Adding a scalar indistinguishable from zero afterwards can
+                # lose its precision on coercion to the power series ring.
+                return zero.solve_linear_de(prec, b=self.derivative() / self, f0=c.log())
+        elif self.base_ring() in _Fields and c > 0:
+            const_off = c.log()
+        else:
+            raise ArithmeticError("constant term of power series is not 1")
 
         t = zero.solve_linear_de(prec,b=self.derivative()/self,f0=0)
         return t + const_off
@@ -2926,6 +2954,14 @@ cdef class PowerSeries(AlgebraElement):
             v = s.variable()
             s = s.Ser(v, n - s.valuation(v) if s else n)
         return s
+
+
+cdef bint _has_padic_precision(R):
+    """Whether zero and one in R can stand for balls of finite precision."""
+    if R.is_exact():
+        return False
+    from sage.rings.padics.padic_generic import pAdicGeneric
+    return isinstance(R, pAdicGeneric) and (R.is_capped_relative() or R.is_capped_absolute())
 
 
 def _solve_linear_de(R, N, L, a, b, f0):
