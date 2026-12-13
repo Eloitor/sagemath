@@ -1333,6 +1333,22 @@ cdef class pAdicZZpXFMElement(pAdicZZpXElement):
             sage: list(A(0,4).expansion())
             []
 
+        In Teichmuller mode the list starts at exponent zero and
+        an individual digit is indexed by the same exponent::
+
+            sage: U.<u> = ZqFM(9, 8, implementation='NTL')
+            sage: U(12).expansion(lift_mode='teichmuller') == [0, 1, 1]
+            True
+            sage: U(12).expansion(2, lift_mode='teichmuller') == 1
+            True
+            sage: [U(10).teichmuller_expansion(i) == c for i, c in enumerate([1, 0, 1])]
+            [True, True, True]
+            sage: W.<s> = ZpFM(3, 5).extension(polygen(ZZ)^2 - 3)
+            sage: (s + 3).teichmuller_expansion(2) == 1
+            True
+            sage: s.teichmuller_expansion(2^80) == 0
+            True
+
         Check that :issue:`25879` has been resolved::
 
             sage: K = ZpCA(3,5)
@@ -1361,7 +1377,7 @@ cdef class pAdicZZpXFMElement(pAdicZZpXElement):
             ulist = self.ext_p_list(pos=False)
         elif lift_mode == 'teichmuller':
             if n is None:
-                ulist = self.teichmuller_list()
+                ulist = self.teichmuller_expansion()
             else:
                 return self.teichmuller_expansion(n)
         else:
@@ -1434,8 +1450,6 @@ cdef class pAdicZZpXFMElement(pAdicZZpXElement):
         cdef long ordp = self.valuation_c()
         cdef long rp = self.prime_pow.ram_prec_cap - ordp
         cdef long goal
-        if n is not None:
-            goal = self.ram_prec_cap - n
         cdef pAdicZZpXFMElement v
         if n is None:
             L = []
@@ -1444,13 +1458,13 @@ cdef class pAdicZZpXFMElement(pAdicZZpXElement):
         elif n < ordp or n >= self.prime_pow.ram_prec_cap:
             return self.parent()(0)
         else:
-            v = self._new_c()
+            goal = self.prime_pow.ram_prec_cap - n
         cdef pAdicZZpXFMElement u = self.unit_part()
         if u is self:
             u = self.__copy__()
         while u.valuation_c() < rp:
-            if n is None:
-                v = self._new_c()
+            # For a zero digit teichmuller_set_c leaves its output unchanged.
+            v = self._new_c()
             self.prime_pow.teichmuller_set_c(&v.value, &u.value, self.prime_pow.ram_prec_cap)
             if n is None:
                 L.append(v)
