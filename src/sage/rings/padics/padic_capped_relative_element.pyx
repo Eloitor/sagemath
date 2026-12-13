@@ -145,8 +145,8 @@ cdef class pAdicCappedRelativeElement(CRElement):
     def lift(self):
         r"""
         Return an integer or rational congruent to ``self`` modulo ``self``'s
-        precision.  If a rational is returned, its denominator will equal
-        ``p^ordp(self)``.
+        precision. For a nonzero lift of negative valuation `v`, the
+        denominator is `p^{-v}`.
 
         EXAMPLES::
 
@@ -156,6 +156,14 @@ cdef class pAdicCappedRelativeElement(CRElement):
             8
             sage: R = Qp(7,4); a = R(8/7); a.lift()
             8/7
+
+        A zero of negative absolute precision also has an exact lift::
+
+            sage: z = R(0, -2)
+            sage: z.lift(), z.lift().parent()
+            (0, Rational Field)
+            sage: z.lift() + 1/49
+            1/49
         """
         return self.lift_c()
 
@@ -188,7 +196,6 @@ cdef class pAdicCappedRelativeElement(CRElement):
             ansr = Rational.__new__(Rational)
             if self.relprec == 0:
                 mpq_set_si(ansr.value, 0, 1)
-                return self
             else:
                 mpz_set(mpq_numref(ansr.value), self.unit)
                 mpz_set(mpq_denref(ansr.value), self.prime_pow.pow_mpz_t_tmp(-self.ordp))
