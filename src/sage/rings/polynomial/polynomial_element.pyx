@@ -12868,7 +12868,7 @@ cdef class Polynomial_generic_dense_inexact(Polynomial_generic_dense):
 
     cdef Polynomial _mul_term(self, Polynomial term, bint term_on_right):
         r"""
-        Use a shift only if the lower coefficients are exactly zero.
+        Add the contributions of lower coefficients with limited precision.
 
         TESTS::
 
@@ -12889,17 +12889,53 @@ cdef class Polynomial_generic_dense_inexact(Polynomial_generic_dense):
             sage: h = B([1, 1]) * B([O(u^3), 1])
             sage: h.list()
             [O(u^3), 1 + O(u^3), 1]
+
+        For capped absolute precision a full-precision zero cannot
+        affect any product in the integer ring::
+
+            sage: # needs sage.rings.padics
+            sage: S.<b> = Zq(9, 10, type='capped-abs')
+            sage: P.<t> = S[]
+            sage: f = P([0, S(0).add_bigoh(3), 0, 1])
+            sage: g = P([1, 3, 1])
+            sage: [c.precision_absolute() for c in (f*g).list()]
+            [10, 3, 4, 3, 10, 10]
+            sage: [c.precision_absolute() for c in (g*f).list()]
+            [10, 3, 4, 3, 10, 10]
         """
         # is_term() tests the lower coefficients by truth value. An
         # inexact zero there can affect even a visible product coefficient.
         cdef list coeffs = (<Polynomial_generic_dense>term)._coeffs
-        cdef Py_ssize_t i
-        for i in range(len(coeffs) - 1):
-            if coeffs[i].precision_absolute() is not infinity.Infinity:
-                if term_on_right:
-                    return self._mul_generic(term)
-                return term._mul_generic(self)
-        return Polynomial_generic_dense._mul_term(self, term, term_on_right)
+        cdef Py_ssize_t d = len(coeffs) - 1, i, j
+        if not d:
+            return Polynomial_generic_dense._mul_term(self, term, term_on_right)
+        base = self._parent._base
+        cdef list lower
+        if isinstance(base, pAdicGeneric) and base.is_capped_absolute() and not base.is_field():
+            # Every multiplier is integral and every result is capped.
+            cap = base.precision_cap()
+            lower = [i for i in range(d) if coeffs[i].precision_absolute() < cap]
+        else:
+            lower = [i for i in range(d) if coeffs[i].precision_absolute() is not infinity.Infinity]
+        if not lower:
+            return Polynomial_generic_dense._mul_term(self, term, term_on_right)
+        # Preserve the diagonal and doubled cross terms for a square.
+        if term is self or len(lower) == d:
+            if term_on_right:
+                return self._mul_generic(term)
+            return term._mul_generic(self)
+
+        # Accumulate only the necessary shifts, in the original operand order.
+        cdef list x = self._coeffs
+        cdef Py_ssize_t size = len(x)
+        cdef list v = [base.zero()] * (d + size)
+        lower.append(d)
+        for i in lower:
+            c = coeffs[i]
+            for j in range(size):
+                sig_check()
+                v[i+j] = v[i+j] + (x[j] * c if term_on_right else c * x[j])
+        return self._new_generic(v)
 
     cdef int _normalize(self) except -1:
         r"""
