@@ -412,6 +412,29 @@ cdef class LaurentSeries(AlgebraElement):
             sage: g = 2*x^(-1) + 3 + 5*x
             sage: g.V(-1)
             5*x^-1 + 3 + 2*x
+            sage: R.zero().V(-1)
+            0
+
+        A coefficient indistinguishable from zero can still carry
+        information about its precision::
+
+            sage: K = Qp(3, 10)
+            sage: L.<t> = LaurentSeriesRing(K)
+            sage: f = L([1, K(0, 2), 1], -1)
+            sage: f.V(-1)[0]
+            O(3^2)
+            sage: f.V(-2) == L([1, 0, 9, 0, 1], -2)
+            True
+
+        A trailing uncertainty would become a leading coefficient
+        and be lost during normalization::
+
+            sage: L([1, K(0, 2)]).V(-1)
+            Traceback (most recent call last):
+            ...
+            PrecisionError: cannot determine the lowest exponent after substitution
+            sage: L([1, K.zero()]).V(-1) == 1
+            True
         """
         if n == 0:
             raise ValueError('n must be nonzero')
@@ -420,17 +443,25 @@ cdef class LaurentSeries(AlgebraElement):
             if not self.prec() is infinity:
                 raise ValueError('For finite precision only positive arguments allowed')
 
-            exponents = [e * n for e in self.exponents()]
-            u = min(exponents)
-            exponents = [e - u for e in exponents]
-            coefficients = self.coefficients()
+            # Reverse all stored coefficients, including inexact zeros.
+            # Coefficient i moves from exponent s+i to n*(s+i).
+            coefficients = self.__u.list()
             zero = self.base_ring().zero()
-            w = [zero] * (max(exponents) + 1)
-            for i in range(len(exponents)):
-                e = exponents[i]
-                c = coefficients[i]
-                w[e] = c
-            l = LaurentSeries(self._parent, w, u)
+            last = len(coefficients) - 1
+            while last >= 0 and coefficients[last] == zero:
+                # A less precise zero would disappear on normalization.
+                c = coefficients[last]
+                if (hasattr(c, 'precision_absolute')
+                        and c.precision_absolute() != zero.precision_absolute()):
+                    from sage.rings.padics.precision_error import PrecisionError
+                    raise PrecisionError("cannot determine the lowest exponent after substitution")
+                last -= 1
+            if last < 0:
+                return self._parent.zero()
+            w = [zero] * (1 - n * last)
+            w[::n] = coefficients[:last + 1]
+            shift = int(self.__n)
+            l = LaurentSeries(self._parent, w, n * (shift + last))
         else:
             __u = self.__u.V(n)
             __n = <long>self.__n * n
