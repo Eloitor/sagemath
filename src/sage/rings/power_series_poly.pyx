@@ -40,6 +40,20 @@ cdef class PowerSeries_poly(PowerSeries):
             sage: a*b
             1 + O(t^5)
 
+        An NTL binary field does not coerce ``None`` to zero::
+
+            sage: F = GF(64, 'c', implementation='ntl')                                 # needs sage.libs.ntl
+            sage: S.<v> = PowerSeriesRing(F)                                            # needs sage.libs.ntl
+            sage: S.zero(), S(ZZ.zero()), S([], prec=4)                                 # needs sage.libs.ntl
+            (0, 0, O(v^4))
+            sage: (v^3).sqrt(extend=True, name='alpha')^2                               # needs sage.libs.ntl
+            v^3
+
+        Each new zero has its own underlying polynomial::
+
+            sage: R(0).polynomial() is R(0).polynomial()
+            False
+
         Check that :issue:`22216` is fixed::
 
             sage: R.<T> = PowerSeriesRing(QQ)
@@ -63,7 +77,7 @@ cdef class PowerSeries_poly(PowerSeries):
                 if f:
                     f = R(f, check=check)
                 else:
-                    f = R(None)
+                    f = R([])
         elif isinstance(f, pari_gen) and f.type() == 't_SER':
             if f._valp() < 0:
                 raise ValueError('series has negative valuation')
@@ -73,8 +87,8 @@ cdef class PowerSeries_poly(PowerSeries):
         else:
             if f:
                 f = R(f, check=check)
-            else:  # None is supposed to yield zero
-                f = R(None)
+            else:
+                f = R([])
 
         self.__f = f
         if check and not (prec is infinity):
