@@ -1893,20 +1893,58 @@ cdef class LaurentSeries(AlgebraElement):
             2/3*t^-3 + O(t^9)
             sage: f.integral().derivative() == f
             True
+
+        In characteristic `p`, choose zero for the coefficients of
+        `t^{kp}` in the primitive. A nonzero term of degree `kp-1` in
+        the input still prevents integration::
+
+            sage: L.<t> = LaurentSeriesRing(GF(2))
+            sage: (1 + t^2).integral()
+            t + t^3
+            sage: f = t^-4 + t^-2 + O(t^3)
+            sage: f.integral()
+            t^-3 + t^-1 + O(t^4)
+            sage: f.integral().derivative() == f
+            True
+            sage: t.integral()
+            Traceback (most recent call last):
+            ...
+            ZeroDivisionError: ...
+
+        TESTS:
+
+        The exponent used as a divisor can exceed the range of a
+        C long even if the shift of the result fits::
+
+            sage: from ctypes import c_long, sizeof
+            sage: N = 2^(8 * sizeof(c_long) - 1)
+            sage: L.<t> = LaurentSeriesRing(QQ)
+            sage: L([1, 1], N-2).integral().list() == [1/(N-1), 1/N]
+            True
+            sage: L([1], N-1).integral()
+            Traceback (most recent call last):
+            ...
+            OverflowError: ...
         """
-        cdef long i, n = self.__n
-        a = self.__u.list()
         if self[-1] != 0:
             raise ArithmeticError(
                 "The integral of is not a Laurent series, "
                 "since t^-1 has nonzero coefficient."
             )
 
-        if n < 0:
-            v = [a[i]/(n+i+1) for i in range(min(-1-n, len(a)))] + [0]
-        else:
-            v = []
-        v += [a[i]/(n+i+1) for i in range(max(-n, 0), len(a))]
+        # Use Python integers for the shift and divisors to avoid overflow.
+        cdef object n = self.__n
+        n += 1
+        cdef bint exact = self.base_ring().is_exact()
+        v = []
+        for i, c in enumerate(self.__u.list()):
+            k = n + i
+            # Never divide a missing term by zero. In an inexact ring,
+            # dividing a coefficient by k may change its precision.
+            if not k or (exact and not c):
+                v.append(0)
+            else:
+                v.append(c / k)
         try:
             u = self._parent._power_series_ring(v, self.__u.prec())
         except TypeError:
@@ -1914,7 +1952,7 @@ cdef class LaurentSeries(AlgebraElement):
                 "Coefficients of integral cannot "
                 "be coerced into the base ring"
             )
-        return type(self)(self._parent, u, n+1)
+        return type(self)(self._parent, u, n)
 
     def nth_root(self, long n, prec=None):
         r"""
