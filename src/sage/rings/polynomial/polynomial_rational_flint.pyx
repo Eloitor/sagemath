@@ -26,7 +26,7 @@ from cysignals.signals cimport sig_on, sig_str, sig_off
 
 from libc.limits cimport LONG_MIN
 from cpython.long cimport PyLong_AsLong
-from sage.arith.long cimport pyobject_to_long
+from sage.arith.long cimport integer_check_long_py, pyobject_to_long
 
 from sage.libs.flint.acb cimport acb_div_fmpz
 from sage.libs.flint.arb cimport arb_div_fmpz
@@ -56,6 +56,18 @@ from sage.structure.element cimport Element
 from sage.structure.element import coerce_binop
 
 from sage.misc.cachefunc import cached_method
+
+cdef inline void _set_python_int(fmpq_poly_t f, x) except *:
+    """Set a constant polynomial from a Python integer of arbitrary size."""
+    cdef long value
+    cdef int err
+    cdef Integer z
+    if integer_check_long_py(x, &value, &err) and not err:
+        fmpq_poly_set_si(f, value)
+    else:
+        z = Integer(x)
+        fmpq_poly_set_mpz(f, z.value)
+
 
 cdef inline bint _do_sig(fmpq_poly_t op) noexcept:
     """
@@ -143,6 +155,10 @@ cdef class Polynomial_rational_flint(Polynomial):
             2
             sage: x._new_constant_poly("2",R)
             2
+            sage: x._new_constant_poly(str(2^100), R) == 2^100
+            True
+            sage: x._new_constant_poly(int(-2^100), R) == -2^100
+            True
             sage: x._new_constant_poly("2.1",R)
             Traceback (most recent call last):
             ...
@@ -152,7 +168,7 @@ cdef class Polynomial_rational_flint(Polynomial):
         res._parent = P
         res._is_gen = <char>0
         if isinstance(x, int):
-            fmpq_poly_set_si(res._poly, <int> x)
+            _set_python_int(res._poly, x)
 
         elif isinstance(x, Integer):
             fmpq_poly_set_mpz(res._poly, (<Integer> x).value)
@@ -161,7 +177,7 @@ cdef class Polynomial_rational_flint(Polynomial):
             fmpq_poly_set_mpq(res._poly, (<Rational> x).value)
 
         else:
-            fmpq_poly_set_si(res._poly, int(x))
+            _set_python_int(res._poly, int(x))
         return res
 
     def __cinit__(self):
@@ -209,6 +225,11 @@ cdef class Polynomial_rational_flint(Polynomial):
             sage: R.<t> = QQ[]
             sage: f = -4 * t^2 + 1/3 * t - 1/7  # indirect doctest
 
+            sage: R([int(2^31)]) == R(2^31)
+            True
+            sage: R((int(-2^100),)) == R([-2^100, 0])
+            True
+
             sage: f = ZZ['x']([1..10^6])
             sage: g = f.change_ring(QQ)
             sage: g[:10]
@@ -229,7 +250,7 @@ cdef class Polynomial_rational_flint(Polynomial):
             fmpq_poly_set(self._poly, (<Polynomial_rational_flint> x)._poly)
 
         elif isinstance(x, int):
-            fmpq_poly_set_si(self._poly, <int> x)
+            _set_python_int(self._poly, x)
 
         elif isinstance(x, Integer):
             fmpq_poly_set_mpz(self._poly, (<Integer> x).value)
@@ -422,6 +443,10 @@ cdef class Polynomial_rational_flint(Polynomial):
             sage: f._unsafe_mutate(4, 1/5)
             sage: f
             1/5*t^4 + 1/3*t^3 + 1/2*t^2 + t + 1
+            sage: g = t^1001 + 1
+            sage: g._unsafe_mutate(1, int(2^100))
+            sage: g[1] == 2^100
+            True
 
         WARNING:
 
@@ -431,12 +456,19 @@ cdef class Polynomial_rational_flint(Polynomial):
         """
         cdef bint do_sig = _do_sig(self._poly)
         cdef fmpz_t tmpfz
+        cdef long small
+        cdef int err
 
-        if isinstance(value, int):
-            if do_sig: sig_str("FLINT exception")
-            fmpq_poly_set_coeff_si(self._poly, n, value)
-            if do_sig: sig_off()
-        elif isinstance(value, Integer):
+        # Perform any fallible conversion before entering the signal block.
+        if integer_check_long_py(value, &small, &err):
+            if not err:
+                if do_sig: sig_str("FLINT exception")
+                fmpq_poly_set_coeff_si(self._poly, n, small)
+                if do_sig: sig_off()
+                return
+            value = Integer(value)
+
+        if isinstance(value, Integer):
             if do_sig: sig_str("FLINT exception")
             fmpz_init_set_readonly(tmpfz, (<Integer> value).value)
             fmpq_poly_set_coeff_fmpz(self._poly, n, tmpfz)
