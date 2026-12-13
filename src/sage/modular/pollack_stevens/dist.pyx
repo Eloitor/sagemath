@@ -956,20 +956,56 @@ cdef class Dist_vector(Dist):
             sage: v*3; v*7
             (3 + O(7^5), 6 + O(7^4), 2 + 7 + O(7^3), 5 + 7 + O(7^2), 1 + O(7))
             7 * (1 + O(7^5), 2 + O(7^4), 3 + O(7^3), 4 + O(7^2), 5 + O(7))
+
+        The common shift counts powers of `p`, even when `p` is ramified.
+        Here `w^2/3 = -(1+w)`::
+
+            sage: K = Qp(3, 14)
+            sage: x = polygen(ZZ)
+            sage: L.<w> = K.extension(x^2 + 3*x + 3)
+            sage: D = OverconvergentDistributions(0, 3, 4, base=L)
+            sage: mu = D([1]*4)
+            sage: [(mu * a)._ord_p() for a in (3, w, w^3, 1/w)]
+            [1, 0, 1, -1]
+            sage: all((a * mu).moment(0) == a for a in (3, w, w^3, 1/w))
+            True
+            sage: z = mu.scale(L.zero().add_bigoh(5))
+            sage: z._ord_p(), z.moment(0).precision_absolute()
+            (2, 5)
+
+        Stay in the coefficient ring and keep the remaining digits::
+
+            sage: R.<t> = ZpCA(3, 8).extension(x^2 + 3*x + 3)
+            sage: nu = OverconvergentDistributions(0, 3, 4, base=R)([1]*4, normalize=False)
+            sage: y = (nu * t^3).moment(0)
+            sage: y.parent() is R and y == t^3 and y.precision_absolute() == 16
+            True
         """
         cdef Dist_vector ans = self._new_c()
         p = self.parent().prime()
         if p == 0:
             ans._moments = self._moments * right
             ans.ordp = self.ordp
-        elif right.valuation(p) == Infinity:
+            return ans
+        v = right.valuation(p)
+        if v == Infinity:
             ans._moments = self.parent().approx_module(0)([])
             ans.ordp += self.precision_relative()
         else:
-            try:
-                v, u = right.val_unit(p)
-            except TypeError:  # bug in p-adics: they should accept p here
-                v, u = right.val_unit()
+            R = right.parent()
+            if isinstance(R, pAdicGeneric):
+                # Extract only whole powers of p. Shifting removes powers
+                # of the uniformizer, so also divide by (p / pi^e)^v.
+                e = R.absolute_ramification_index()
+                v //= e
+                u = right >> (e * v)
+                if e > 1 and v and u:
+                    u *= R((R(p) >> e) ** (-v))
+            else:
+                try:
+                    v, u = right.val_unit(p)
+                except TypeError:
+                    v, u = right.val_unit()
             ans._moments = self._moments * u
             ans.ordp = self.ordp + v
             # if the relative precision of u is less than that of self, ans may not be normalized.
