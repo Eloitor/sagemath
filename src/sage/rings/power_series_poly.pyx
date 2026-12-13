@@ -1065,26 +1065,39 @@ cdef class PowerSeries_poly(PowerSeries):
             sage: f = O(t)
             sage: g = f.revert(); g
             O(t^1)
+
+        A requested precision of zero is different from the default::
+
+            sage: (t + t^2).revert(precision=0)
+            O(t^0)
+            sage: (t + O(t^4)).revert(precision=0)
+            O(t^0)
+            sage: PowerSeriesRing(QQ, 'z', default_prec=0).gen().revert()
+            O(z^0)
+            sage: A.<u> = PowerSeriesRing(ZZ)
+            sage: (2*u).revert(precision=0).base_ring()
+            Rational Field
+            sage: B.<v> = PowerSeriesRing(Zmod(4))
+            sage: (2*v).revert(precision=0)
+            Traceback (most recent call last):
+            ...
+            TypeError: Leading coefficient must be a unit, or base ring must have a fraction field.
         """
         if self.valuation() != 1:
             raise ValueError("Series must have valuation one for reversion.")
 
         f = self
 
-        if f.prec() is infinity and precision is None:
+        if f.prec() is infinity and (precision is None or precision is infinity):
             precision = f.parent().default_prec()
-        if precision:
+        if precision is not None:
             f = f.add_bigoh(precision)
 
         out_prec = f.prec()
 
-        # edge case when precision is one
-        if out_prec <= 1:
-            out_parent = f.parent()
-            g = out_parent(0).add_bigoh(1)
-            return PowerSeries_poly(f.parent(), 0, out_prec, check=False)
-
-        if not f[1].is_unit():
+        # A short request need not retain the linear coefficient.
+        # Check it on the input if known, even for an empty prefix.
+        if self.prec() > 1 and not self[1].is_unit():
             # if leading coefficient is not a unit, attempt passing
             # to fraction field
             try:
@@ -1094,6 +1107,9 @@ cdef class PowerSeries_poly(PowerSeries):
                     "Leading coefficient must be a unit, or base ring "
                     "must have a fraction field."
                 )
+
+        if out_prec <= 1:
+            return f
 
         # set output parent after possibly passing to fraction field
         out_parent = f.parent()
