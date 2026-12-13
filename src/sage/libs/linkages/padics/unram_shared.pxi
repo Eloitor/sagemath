@@ -55,12 +55,25 @@ def frobenius_unram(self, arithmetic=True):
         sage: x = R.random_element()
         sage: x.frobenius(arithmetic=false).frobenius() == x
         True
+
+    Both automorphisms preserve the parent and the absolute precision,
+    even if the Hensel lift of the generator used the fraction field::
+
+        sage: K.<a> = Qq(9, 8)
+        sage: u = K(1, 2)
+        sage: u.frobenius(), u.frobenius(False) == 10
+        (1 + O(3^2), True)
+        sage: K(1/27, -1).frobenius().precision_absolute()
+        -1
+        sage: A.<b> = ZqCA(9, 8)
+        sage: v = A(3*b, 4).frobenius(False)
+        sage: v.parent() is A, v.precision_absolute(), v.frobenius() == 3*b
+        (True, 4, True)
     """
     if self == 0:
         return self
     R = self.parent()
     p = R.prime()
-    a = R.gen()
     frob_a = R._frob_gen(arithmetic)
     ppow = self.valuation()
     unit = self.unit_part()
@@ -78,7 +91,8 @@ def frobenius_unram(self, arithmetic=True):
                 pass
         ans *= frob_a
         ans += update
-    return ans << ppow
+    # The integer digits above represent a lift of the input.
+    return R(ans << ppow, self.precision_absolute())
 
 
 def norm_unram(self, base=None):
