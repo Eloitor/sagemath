@@ -888,6 +888,23 @@ cdef class Dist_vector(Dist):
             (5, 7, 9)
             sage: u - v # indirect doctest
             (-3, -3, -3)
+
+        If the overall shifts differ, the result can have more moments
+        than one of the inputs. Its missing unscaled moments are known
+        only to be integral. Here the third moment of the second atom
+        can be 1, so the sum must allow 4/3::
+
+            sage: K = Qp(3, 14)
+            sage: D = OverconvergentDistributions(2, 3, 4, base=K)
+            sage: x = D([1]*4, ord=-1)
+            sage: y = D([1]*3)
+            sage: z = (x+y).moment(3)
+            sage: z.precision_absolute(), z == K(4/3)
+            (0, True)
+            sage: (y-x).moment(3) == K(2/3)
+            True
+            sage: (x+3*y.reduce_precision(2)).moment(2).precision_absolute()
+            1
         """
         cdef Dist_vector ans = self._new_c()
         cdef long aprec = min(self.ordp + len(self._moments), right.ordp + len(right._moments))
@@ -898,12 +915,21 @@ cdef class Dist_vector(Dist):
         R = V.base_ring()
         smoments = self._moments
         rmoments = right._moments
-        # We truncate if the moments are too long; extend by zero if too short
+        # A missing unscaled moment is O(1). The shift below then
+        # supplies exactly the known powers of p in the padded entries.
+        if rprec > len(smoments) or rprec > len(rmoments):
+            pad = R.zero()
+            if isinstance(R, pAdicGeneric):
+                pad = pad.add_bigoh(0)
         if smoments.parent() is not V:
-            vec = smoments.list(copy=False)[:rprec] + ([R(0)] * (rprec - len(smoments)) if rprec > len(smoments) else [])
+            vec = smoments.list(copy=False)[:rprec]
+            if rprec > len(smoments):
+                vec.extend([pad] * (rprec - len(smoments)))
             smoments = V(vec)
         if rmoments.parent() is not V:
-            vec = rmoments.list(copy=False)[:rprec] + ([R(0)] * (rprec - len(rmoments)) if rprec > len(rmoments) else [])
+            vec = rmoments.list(copy=False)[:rprec]
+            if rprec > len(rmoments):
+                vec.extend([pad] * (rprec - len(rmoments)))
             rmoments = V(vec)
         # We multiply by the relative power of p
         if self.ordp > right.ordp:
