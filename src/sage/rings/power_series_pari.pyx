@@ -164,6 +164,32 @@ cdef list _uncertain_coefficients(pari_gen g, R):
             + [R(g.new_ref(gel(G, i))) for i in range(2, end)])
 
 
+cdef bint _has_padic_zero_ball(PowerSeries_pari f) except -1:
+    """Check for a stored inexact zero in a finite p-adic series."""
+    if typ(f.g.g) != t_SER:
+        return False
+    from sage.rings.padics.padic_generic import pAdicGeneric
+    if isinstance(f.base_ring(), pAdicGeneric):
+        for c in f.g.Vec():
+            if not c and c.type() == 't_PADIC':
+                return True
+    return False
+
+
+cdef PowerSeries_pari _inverse_prefix(PowerSeries_pari f, length):
+    """Invert a unit with stored p-adic errors through its given prefix."""
+    b = f.g.Vec()
+    length = min(length, len(b))
+    u = ~b[0]
+    coeffs = [u]
+    for j in range(1, length):
+        total = pari(0)
+        for i in range(1, j + 1):
+            total += b[i] * coeffs[j - i]
+        coeffs.append(-u * total)
+    return construct_from_pari(f._parent, pari(coeffs).Ser(f.g.variable(), length))
+
+
 cdef class PowerSeries_pari(PowerSeries):
     r"""
     A power series implemented using PARI.
@@ -513,6 +539,23 @@ cdef class PowerSeries_pari(PowerSeries):
             sage: g(3)
             36
 
+        Substitution of a monomial preserves trailing p-adic errors::
+
+            sage: K = Qp(3, 10)                                                         # needs sage.rings.padics
+            sage: A = PowerSeriesRing(K, 's', implementation='pari')                    # needs sage.rings.padics
+            sage: f = A([K(0, 2), K(0, 4)], prec=5)                                     # needs sage.rings.padics
+            sage: h = f(A.gen()^2)                                                       # needs sage.rings.padics
+            sage: h[2], h.prec()                                                         # needs sage.rings.padics
+            (O(3^4), 10)
+
+        The same applies to a polynomial of positive order::
+
+            sage: f = A([K(0, 4), K(0, 2)], prec=5)                                     # needs sage.rings.padics
+            sage: s = A.gen()                                                            # needs sage.rings.padics
+            sage: h = f(s + s^2)                                                         # needs sage.rings.padics
+            sage: h[2], h.prec()                                                         # needs sage.rings.padics
+            (O(3^2), 5)
+
         Substitution of variables belonging to the base ring can be
         done using keywords::
 
@@ -577,6 +620,59 @@ cdef class PowerSeries_pari(PowerSeries):
             raise ValueError('cannot substitute %s in %s' % (a, self))
 
         if not kwds:
+            if (Q is P and isinstance(P.base_ring(), pAdicGeneric)
+                    and typ(self.g.g) == t_SER and not self.g
+                    and valp(self.g.g) < s and a.prec() is infinity and a):
+                # For a monomial of order m, coefficient i goes to
+                # degree m*i, even if it compares equal to zero.
+                m = a.valuation()
+                u = a.__pari__()
+                if a[m]:
+                    v = self.g.variable()
+                    k = valp(self.g.g)
+                    m = int(m)
+                    length = m * int(s - k)
+
+                    # Convolve scalars. PARI polynomial multiplication
+                    # can discard imprecise zero coefficients.
+                    def mul(left, right, stop):
+                        result = {}
+                        for i, x in left.items():
+                            for j, y in right.items():
+                                if i + j < stop:
+                                    result[i + j] = result.get(i + j, 0) + x * y
+                        return result
+
+                    # Write u = v^m b and keep only the relative length
+                    # for the initial power b^k and its successors.
+                    b = {}
+                    for j in range(min(length, int(u.poldegree()) - m + 1)):
+                        c = u[m + j]
+                        if c or c.type() != 't_INT':
+                            b[j] = c
+                    power = {0: pari(1)}
+                    factor = b
+                    exponent = k
+                    while exponent:
+                        if exponent & 1:
+                            power = mul(power, factor, length)
+                        exponent >>= 1
+                        if exponent:
+                            factor = mul(factor, factor, length)
+
+                    coeffs = [pari(0)] * length
+                    for i, c in enumerate(self.g.Vec()):
+                        for j, value in power.items():
+                            coeffs[m*i + j] += c * value
+                        if m*(i + 1) >= length:
+                            break
+                        power = mul(power, b, length - m*(i + 1))
+                    h = pari(coeffs).Polrev(v)
+                    if k:
+                        h = h * (v.Ser(v, length)**(m*k))
+                    else:
+                        h = h + pari(0).Ser(v, length)
+                    return construct_from_pari(P, h)
             return Q(self.g(a))
         else:
             kwds[P.variable_name()] = a
@@ -644,7 +740,17 @@ cdef class PowerSeries_pari(PowerSeries):
             sage: R.<t> = PowerSeriesRing(QQ, default_prec=6, implementation='pari')
             sage: ~(R(1-t))
             1 + t + t^2 + t^3 + t^4 + t^5 + O(t^6)
+
+        The linear term of a unit can vanish to finite precision::
+
+            sage: K = Qp(3, 10)                                                         # needs sage.rings.padics
+            sage: A = PowerSeriesRing(K, 's', implementation='pari')                    # needs sage.rings.padics
+            sage: g = A([1, K(0, 2)], prec=2)                                           # needs sage.rings.padics
+            sage: (~g)[1], (1/g)[1], (g^(-1))[1]                                        # needs sage.rings.padics
+            (O(3^2), O(3^2), O(3^2))
         """
+        if _has_padic_zero_ball(self) and self[0].is_unit():
+            return _inverse_prefix(self, self._prec)
         h = ~self.g
         if h.valuation(self._parent.variable_name()) < 0:
             return self._parent.laurent_series_ring()(h)
@@ -675,7 +781,30 @@ cdef class PowerSeries_pari(PowerSeries):
             27 - 27*t^3 + O(t^5)
             sage: b = f^-3; b
             1/27 + 1/27*t^3 + O(t^5)
+
+        Cubing preserves the possible contribution from the linear term::
+
+            sage: K = Qp(3, 10)                                                         # needs sage.rings.padics
+            sage: A = PowerSeriesRing(K, 's', implementation='pari')                    # needs sage.rings.padics
+            sage: f = A([K(0, 4), K(0, 2)], prec=5)                                     # needs sage.rings.padics
+            sage: (f^3)[3]                                                               # needs sage.rings.padics
+            O(3^6)
+
+        Even a nonzero series can have a square comparing equal to zero.
+        The lift 81 + 3s + s^2 contributes 21870 in degree two of its cube::
+
+            sage: x = A([K(0, 4), K(0, 1), 1], prec=3)                                 # needs sage.rings.padics
+            sage: (x^3)[2] == 21870                                                      # needs sage.rings.padics
+            True
         """
+        if _has_padic_zero_ball(self):
+            from sage.rings.integer import Integer
+            from sage.arith.power import generic_power
+            if isinstance(n, (int, Integer)):
+                if n > 2:
+                    return generic_power(self, n)
+                if n < 0 and self[0].is_unit():
+                    return generic_power(~self, -n)
         h = self.g ** n
         if h.valuation(self._parent.variable_name()) < 0:
             return self._parent.laurent_series_ring()(h)
@@ -719,8 +848,70 @@ cdef class PowerSeries_pari(PowerSeries):
             sage: k.<w> = PowerSeriesRing(ZZ, implementation='pari')
             sage: (1+17*w+15*w^3+O(w^5))*(19*w^10+O(w^12))
             19*w^10 + 323*w^11 + O(w^12)
+
+        A series comparing equal to zero can have several coefficients
+        with finite precision. Keep them all when multiplying::
+
+            sage: K = Qp(3, 10)                                                         # needs sage.rings.padics
+            sage: A = PowerSeriesRing(K, 's', implementation='pari')                    # needs sage.rings.padics
+            sage: f = A([K(0, 2), K(0, 4)], prec=5)                                     # needs sage.rings.padics
+            sage: (f * (1 + A.gen()))[2]                                                 # needs sage.rings.padics
+            O(3^4)
+            sage: (A(1, prec=5) * f)[1]                                                  # needs sage.rings.padics
+            O(3^4)
+
+        A possible linear term also contributes in higher degrees::
+
+            sage: f = A([K(0, 4), K(0, 1)] + [K(0, 4)]*7, prec=9)                       # needs sage.rings.padics
+            sage: g = A([1]*9, prec=9)                                                   # needs sage.rings.padics
+            sage: (f*g)[8], (f/(1-A.gen()))[8]                                           # needs sage.rings.padics
+            (O(3), O(3))
         """
-        return construct_from_pari(self._parent, self.g * (<PowerSeries_pari>right).g)
+        cdef pari_gen a = self.g, b = (<PowerSeries_pari>right).g
+        cdef pari_gen h = a * b
+        if typ(h.g) == t_SER and ((typ(a.g) == t_SER and not a)
+                                  or (typ(b.g) == t_SER and not b)):
+            from sage.rings.padics.padic_generic import pAdicGeneric
+            if isinstance(self.base_ring(), pAdicGeneric):
+                # PARI may multiply only the first coefficient of a
+                # zero series. A pure tail has no coefficients to lose.
+                v = h.variable()
+                if ((typ(a.g) == t_SER and valp(a.g) == a.serprec(v))
+                        or (typ(b.g) == t_SER and valp(b.g) == b.serprec(v))):
+                    return construct_from_pari(self._parent, h)
+                # PARI's polynomial product can discard contributions
+                # from long vectors of p-adic errors. Convolve the
+                # stored scalar coefficients up to the relative cutoff.
+                n = int(h.serprec(v))
+                offset = 0
+                if typ(a.g) == t_SER:
+                    offset += valp(a.g)
+                    left = a.Vec()
+                else:
+                    left = a.Vecrev()
+                if typ(b.g) == t_SER:
+                    offset += valp(b.g)
+                    other = b.Vec()
+                else:
+                    other = b.Vecrev()
+                length = min(n - offset, len(left) + len(other) - 1)
+                if length <= 0:
+                    return construct_from_pari(self._parent, h)
+                coeffs = [pari(0)] * length
+                for i in range(min(length, len(left))):
+                    c = left[i]
+                    for j in range(min(length - i, len(other))):
+                        coeffs[i+j] = coeffs[i+j] + c * other[j]
+                polynomial = pari(coeffs).Polrev(v)
+                if offset <= 1:
+                    h = polynomial * v**offset + pari(0).Ser(v, n)
+                else:
+                    # Shift without expanding v^offset as a dense
+                    # polynomial. Both factors in (1+v*polynomial)*q have
+                    # visible leading terms. Subtract the exact marker.
+                    q = v.Ser(v, n - offset + 1)**(offset - 1)
+                    h = (1 + v * polynomial) * q - q
+        return construct_from_pari(self._parent, h)
 
     cpdef _rmul_(self, Element c):
         """
@@ -763,7 +954,38 @@ cdef class PowerSeries_pari(PowerSeries):
             t^-1 + 10
             sage: g.parent()
             Laurent Series Ring in t over Finite Field of size 11
+
+        Division by a unit retains imprecise numerator coefficients::
+
+            sage: K = Qp(3, 10)                                                         # needs sage.rings.padics
+            sage: A = PowerSeriesRing(K, 's', implementation='pari')                    # needs sage.rings.padics
+            sage: f = A([K(0, 4), K(0, 2)], prec=5)                                     # needs sage.rings.padics
+            sage: (f / (1 - A.gen()))[1]                                                 # needs sage.rings.padics
+            O(3^2)
+
+        An uncertain denominator coefficient also contributes::
+
+            sage: g = A([1, K(0, 2)], prec=2)                                           # needs sage.rings.padics
+            sage: (A([1, K(0, 4)], prec=2) / g)[1]                                      # needs sage.rings.padics
+            O(3^2)
         """
+        if _has_padic_zero_ball(right) and right[0].is_unit():
+            length = right.prec()
+            if typ(self.g.g) == t_SER:
+                length = min(length, self._prec - valp(self.g.g))
+            if length:
+                return self._mul_(_inverse_prefix(right, length))
+        if (typ(self.g.g) == t_SER and not self.g
+                and valp(self.g.g) < int(self.g.serprec(self.g.variable()))):
+            from sage.rings.padics.padic_generic import pAdicGeneric
+            if (isinstance(self.base_ring(), pAdicGeneric)
+                    and right.prec() > 0 and right[0].is_unit()):
+                # Invert only to the numerator's relative precision.
+                # Adding a tail preserves an earlier denominator cutoff.
+                length = int(self.g.serprec(self.g.variable())) - valp(self.g.g)
+                b = (<PowerSeries_pari>right).g
+                inv = ~(b + pari(0).Ser(self.g.variable(), length))
+                return self._mul_(construct_from_pari(self._parent, inv))
         h = self.g / (<PowerSeries_pari>right).g
         if h.valuation(self._parent.variable_name()) < 0:
             return self._parent.laurent_series_ring()(h)
