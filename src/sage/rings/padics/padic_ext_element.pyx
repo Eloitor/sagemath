@@ -463,6 +463,18 @@ cdef class pAdicExtElement(pAdicGenericElement):
             ...
             NotImplementedError: residue() not implemented in extensions for absprec larger than one
 
+        A ball of order zero does not determine a residue class::
+
+            sage: z = W(0, 0)
+            sage: z.residue()
+            Traceback (most recent call last):
+            ...
+            PrecisionError: not enough precision known in order to compute residue
+            sage: z.residue(0)
+            0
+            sage: W(0, 1).residue()
+            0
+
         TESTS::
 
             sage: K = Qp(3,5)
@@ -495,7 +507,7 @@ cdef class pAdicExtElement(pAdicGenericElement):
         if check_prec and (R.is_fixed_mod() or R.is_floating_point()):
             check_prec = False
         if check_prec and absprec > self.precision_absolute():
-            from precision_error import PrecisionError
+            from sage.rings.padics.precision_error import PrecisionError
             raise PrecisionError("not enough precision known in order to compute residue")
         if field and absprec != 1:
             raise ValueError("field keyword may only be set at precision 1")
