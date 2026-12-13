@@ -949,9 +949,10 @@ class Polynomial_padic_capped_relative_dense(Polynomial_generic_cdv, Polynomial_
 
         - ``degree`` -- ``None`` or a nonnegative integer. If given,
           truncate or zero pad the coefficient list to this degree
-          before reversing. The default uses the apparent degree
-          returned by :meth:`degree`. To include an uncertain leading
-          coefficient, specify the degree explicitly.
+          before reversing. By default use the highest index whose
+          coefficient is not exactly zero. This includes leading
+          zeros of finite precision. For a homogeneous form, supply
+          its degree explicitly.
 
         EXAMPLES::
 
@@ -990,15 +991,25 @@ class Polynomial_padic_capped_relative_dense(Polynomial_generic_cdv, Polynomial_
             sage: len(h.list()), h.reverse(2).list()
             (2, [0, O(13^3), 1 + O(13^7)])
 
-        The degree of the integer representative can drop on reduction::
+        Cancellation can reduce the apparent degree. Retain the
+        uncertain coefficient even after reading the list::
 
             sage: u = R([1, 1]) + R([0, -1])
             sage: u.reverse().list()
-            [1 + O(13^7)]
-            sage: u.reverse(1).list()
             [O(13^7), 1 + O(13^7)]
+            sage: u.degree(), u.reverse().list(), u.reverse(0).list()
+            (0, [O(13^7), 1 + O(13^7)], [1 + O(13^7)])
+            sage: h.reverse().list()
+            [O(13^3), 1 + O(13^7)]
+            sage: R([K(0, 3), 0]).reverse().list()
+            [O(13^3)]
             sage: R.zero().reverse(2).is_zero()
             True
+
+        Truncating can remove the only coefficient of negative valuation::
+
+            sage: R([1, 1, K(0, -2)]).reverse(1).factor_mod()
+            t + 1
 
         Validate the degree even for the zero polynomial::
 
@@ -1012,7 +1023,11 @@ class Polynomial_padic_capped_relative_dense(Polynomial_generic_cdv, Polynomial_
             ValueError: degree argument must be a nonnegative integer, got -2
         """
         if degree is None:
-            n = self.degree()
+            # Normalization can change the degree of the integer lift.
+            # Only exact padding may be discarded here.
+            n = self.prec_degree()
+            while n >= 0 and self._relprecs[n] is infinity:
+                n -= 1
         else:
             from operator import index
             try:
@@ -1021,11 +1036,14 @@ class Polynomial_padic_capped_relative_dense(Polynomial_generic_cdv, Polynomial_
                 n = -1
             if n < 0:
                 raise ValueError(f"degree argument must be a nonnegative integer, got {degree}")
-        if self._valbase is infinity or n < 0:
+        if n < 0 or not self._relprecs:
+            return self.parent().zero()
+        truncated = n < self.prec_degree()
+        relprec = self._relprecs[:(n + 1)] + [infinity] * (n - self.prec_degree())
+        if truncated and all(e is infinity for e in relprec):
             return self.parent().zero()
         zzlist = self._poly.list()[:(n + 1)] + [0] * (n - self._poly.degree())
         zzlist.reverse()
-        relprec = self._relprecs[:(n + 1)] + [infinity] * (n - self.prec_degree())
         relprec.reverse()
         if self._valaddeds is None:
             valadded = None
@@ -1040,7 +1058,10 @@ class Polynomial_padic_capped_relative_dense(Polynomial_generic_cdv, Polynomial_
             L = self._list[:(n + 1)]
             L.extend([self.base_ring().zero()] * (n + 1 - len(L)))
             L.reverse()
-        return Polynomial_padic_capped_relative_dense(self.parent(), (self._poly.parent()(zzlist), self._valbase, relprec, self._normalized, valadded, L), construct=True)
+        # A truncated prefix may have higher common valuation.
+        data = (self._poly.parent()(zzlist), self._valbase, relprec,
+                self._normalized and not truncated, valadded, L)
+        return Polynomial_padic_capped_relative_dense(self.parent(), data, construct=True)
 
     def rescale(self, a):
         r"""
