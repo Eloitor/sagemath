@@ -480,6 +480,21 @@ cdef class PowerSeries_pari(PowerSeries):
             1 + t^3 - 4*t^4 + O(t^7)
             sage: f[:4]
             1 + t^3 + O(t^7)
+
+        A constant may be stored as a scalar, a polynomial or a
+        series in the coefficient variable::
+
+            sage: R(5)[0], R(5)[2], R([5])[2]
+            (5, 0, 0)
+            sage: B.<u> = QQ[]
+            sage: A.<x> = PowerSeriesRing(B, implementation='pari')
+            sage: A(1 + u)[0], A(1 + u)[1]
+            (u + 1, 0)
+            sage: C.<u> = PowerSeriesRing(QQ, implementation='pari')
+            sage: A.<x> = PowerSeriesRing(C, implementation='pari')
+            sage: f = A(u + O(u^3))
+            sage: f[0], f[1], f[3]
+            (u + O(u^3), 0, 0)
         """
         cdef long t
         if isinstance(n, slice):
@@ -489,11 +504,11 @@ cdef class PowerSeries_pari(PowerSeries):
             return self.base_ring().zero()
 
         t = typ(self.g.g)
-        if t == t_POL or t == t_SER:
-            h = self.g[n]
-        else:
-            h = self.g
-        return self.base_ring()(h)
+        if (t == t_POL or t == t_SER) and varn(self.g.g) == get_var(self._parent.variable_name()):
+            return self.base_ring()(self.g[n])
+        if n == 0:
+            return self.base_ring()(self.g)
+        return self.base_ring().zero()
 
     def __invert__(self):
         """
