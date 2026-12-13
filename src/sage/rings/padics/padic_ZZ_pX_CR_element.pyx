@@ -2307,8 +2307,8 @@ cdef class pAdicZZpXCRElement(pAdicZZpXElement):
             Traceback (most recent call last):
             ...
             ValueError: this element not well approximated by an integer
-            sage: ZZ(W(5))  # todo: this should be different...
-            381469726562505
+            sage: ZZ(W(5))
+            5
         """
         cdef Integer ans
         cdef ZZ_c tmp_z
@@ -2455,45 +2455,84 @@ cdef class pAdicZZpXCRElement(pAdicZZpXElement):
             1 + 4*w^5 + 3*w^7 + w^9 + 4*w^10 + 2*w^11 + 3*w^12 + w^13 + 4*w^14 + O(w^15)
             sage: W(121)
             1 + 4*w^5 + 3*w^7 + w^9 + 4*w^10 + 2*w^11 + 3*w^12 + w^13 + 4*w^14 + 2*w^16 + 3*w^17 + 3*w^18 + 4*w^19 + 4*w^20 + 3*w^21 + w^22 + w^23 + 4*w^24 + O(w^25)
+
+        TESTS:
+
+        When the valuation and absolute precision are both beyond the
+        power cache they must still use different powers of the prime::
+
+            sage: U.<a> = Qq(4, 4, implementation='NTL')
+            sage: U(32)._ntl_rep_abs()
+            ([32], 0)
+            sage: U(32).polynomial()[0] == 32
+            True
+
+        A relative precision of four base digits gives five absolute
+        digits for the constant term of 2. Lifting the coefficients
+        of the defining polynomial modulo 16 would give 18 instead::
+
+            sage: x = polygen(ZZ)
+            sage: K.<s> = Qp(2, 4).extension(x^2 - 2)
+            sage: K(2)._ntl_rep_abs()
+            ([2], 0)
+            sage: (s * (1 + s)).polynomial()[0] == 2
+            True
+            sage: ((1 + s) / s).polynomial()[0] == 1
+            True
         """
         self._normalize()
         if self.ordp == 0:
             return self._ntl_rep(), Integer(0)
-        cdef ntl_ZZ_pContext_class ctx
-        cdef long little_shift, ppow
-        if self.ordp > 0:
-            ctx = self.prime_pow.get_context_capdiv(self.ordp + self.relprec)
-        else:
-            little_shift = ((-self.ordp) % self.prime_pow.e)
-            if little_shift != 0:
-                little_shift = self.prime_pow.e - little_shift
-            ctx = self.prime_pow.get_context_capdiv(self.relprec + little_shift)
-        ctx.restore_c()
-        cdef pAdicZZpXCRElement dummy = pAdicZZpXCRElement.__new__(pAdicZZpXCRElement)
+        cdef long e = self.prime_pow.e
+        cdef long r = self.ordp % e
+        if r < 0:
+            r += e
+        cdef long q = (self.ordp - r) / e
+        cdef long prec = self.relprec + r
         cdef ntl_ZZ_pX ans = ntl_ZZ_pX.__new__(ntl_ZZ_pX)
-        cdef Integer ans_k = PY_NEW(Integer)
+        cdef ntl_ZZ_pContext_class ctx
+        cdef pAdicZZpXCRElement dummy
+        cdef ZZ_pX_c f
+        cdef ZZ_pX_Modulus_c mod
+
+        # pi^(eq+r) = p^q * (pi^e/p)^q * pi^r. Do the unit
+        # operation at the original relative precision.
+        if self.relprec == 0:
+            if self._is_exact_zero() or self.ordp < 0:
+                raise ValueError("self == 0")
+            ans.c = self.prime_pow.get_context_capdiv(self.ordp)
+            return ans, Integer(0)
+        dummy = self._new_c(self.relprec)
         dummy.unit = self.unit
-        dummy.prime_pow = self.prime_pow
-        if self.ordp > 0:
-            dummy.relprec = self.ordp + self.relprec
-            dummy._internal_lshift(self.ordp)
-            ans.x = dummy.unit
-        else:
-            ppow = (self.ordp - little_shift) / self.prime_pow.e
-            mpz_set_si(ans_k.value, ppow)
-            dummy.ordp = 0 # _pshift_self wants ordp set
-            dummy.relprec = self.relprec + little_shift
-            # self = x^(self.prime_pow.e * ppow) * x^(little_shift) * self.unit
-            # so we want to _internal_lshift dummy.unit by little_shift
-            dummy._internal_lshift(little_shift)
-            # and then write
-            # self = p^(ppow) * (x^e/p)^(ppow) * dummy.unit
-            # so we need to multiply dummy.unit by (p/x^e)^(-ppow) in the Eisenstein case
-            # which we can do by _pshift_self
-            dummy._pshift_self(-ppow)
-            ans.x = dummy.unit
-        ans.c = ctx
-        return ans, ans_k
+        dummy.ordp = 0
+        if e > 1 and q:
+            dummy._pshift_self(-q)
+        if r:
+            dummy.relprec = prec
+            if self.prime_pow.capdiv(prec) <= self.prime_pow.prec_cap:
+                dummy._internal_lshift(r)
+            else:
+                # The last partial shift needs one more base digit.
+                # Recover it from the stored polynomial for pi^e/p.
+                ctx = self.prime_pow.get_context_capdiv(prec)
+                ctx.restore_c()
+                ZZ_pX_left_pshift(f, (<ntl_ZZ_pX>self.prime_pow._shift_seed).x,
+                                  self.prime_pow.pow_ZZ_tmp(1)[0], ctx.x)
+                ZZ_pX_negate(f, f)
+                ZZ_pX_SetCoeff_long(f, e, 1)
+                ZZ_pX_Modulus_build(mod, f)
+                ZZ_pX_LeftShift(dummy.unit, dummy.unit, r)
+                ZZ_pX_rem_pre(dummy.unit, dummy.unit, mod)
+        if q > 0:
+            # get_context can overwrite the temporary used by pow_ZZ_tmp.
+            ctx = self.prime_pow.get_context_capdiv(self.ordp + self.relprec)
+            ctx.restore_c()
+            ZZ_pX_left_pshift(ans.x, dummy.unit, self.prime_pow.pow_ZZ_tmp(q)[0], ctx.x)
+            ans.c = ctx
+            return ans, Integer(0)
+        ans.c = self.prime_pow.get_context_capdiv(prec)
+        ans.x = dummy.unit
+        return ans, Integer(q)
 
     def _polynomial_list(self, pad=False):
         """
@@ -2823,10 +2862,11 @@ cdef class pAdicZZpXCRElement(pAdicZZpXElement):
         extension field.  Thus the *rows* of this matrix give the
         images of each of the `x^i`.  The entries of the matrices are
         :func:`~sage.rings.finite_rings.integer_mod.IntegerMod` elements,
-        defined modulo `p^{N / e}` where `N` is
-        the absolute precision of this element (unless this element is
-        zero to arbitrary precision; in that case the entries are
-        integer zeros.)
+        defined modulo `p^{\lceil N/e \rceil}` where `N` is the absolute
+        precision of this element. If `e` does not divide `N`, some entries
+        depend on the choice of lift. The rows are determined modulo
+        the `N`-th power of the maximal ideal. For an exact zero the
+        entries are integer zeros.
 
         Raises an error if this element has negative valuation.
 
@@ -2854,6 +2894,18 @@ cdef class pAdicZZpXCRElement(pAdicZZpXElement):
             [0 0 0 0 0]
             [0 0 0 0 0]
             [0 0 0 0 0]
+
+        When multiplying by the generator, reduce by the defining
+        polynomial at the absolute precision of the element::
+
+            sage: K.<s> = Qp(2, 4).extension(polygen(ZZ)^2 - 2)
+            sage: s.matrix_mod_pn()
+            [0 1]
+            [2 0]
+            sage: s.matrix_mod_pn().base_ring().order()
+            32
+            sage: K(0, 0).matrix_mod_pn().is_zero()
+            True
         """
         if self.valuation_c() < 0:
             raise ValueError("self must be integral")
@@ -2863,13 +2915,29 @@ cdef class pAdicZZpXCRElement(pAdicZZpXElement):
             from sage.rings.integer_ring import IntegerRing
             return matrix(IntegerRing(), n, n)
         R = IntegerModRing(self.prime_pow.pow_Integer(self.prime_pow.capdiv(self.ordp + self.relprec)))
+        if self.relprec == 0:
+            return matrix(R, n, n)
         L = []
+        cdef Py_ssize_t i
         cdef ntl_ZZ_pX cur = <ntl_ZZ_pX>self._ntl_rep_abs()[0]
+        if self.ordp + self.relprec > self.prime_pow.ram_prec_cap:
+            # The cached modulus may lack a digit even though the
+            # element is known to this absolute precision.
+            f = self.parent().defining_polynomial(exact=True)
+            coeffs = [R(f[j]) for j in range(n)]
+            row = [R(Integer(a)) for a in cur.list()]
+            row.extend([R.zero()] * (n - len(row)))
+            for i in range(n):
+                L.extend(row)
+                lead = row[n-1]
+                row = [R.zero()] + row[:n-1]
+                if lead:
+                    row = [a - lead*b for a, b in zip(row, coeffs)]
+            return matrix(R, n, n, L)
         cur.c.restore_c()
         cdef ZZ_pX_Modulus_c* m = self.prime_pow.get_modulus_capdiv(self.ordp + self.relprec)
         cdef ZZ_pX_c x
         ZZ_pX_SetX(x)
-        cdef Py_ssize_t i
         zero = int(0)
         for i in range(n):
             curlist = cur.list()
