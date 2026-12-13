@@ -2058,13 +2058,31 @@ cdef class pAdicZZpXCRElement(pAdicZZpXElement):
             O(w^13)
             sage: y + 0
             4*w^5 + 3*w^7 + w^9 + 2*w^10 + 2*w^11 + O(w^13)
+
+        TESTS:
+
+        Adding an inexact zero limits the precision even when the
+        other operand is a sum that has yet to be normalized::
+
+            sage: K.<t> = Qp(3, 8).extension(polygen(ZZ)^2 - 3)
+            sage: z = K(0).add_bigoh(1)
+            sage: (K(1) + K(1)) + z
+            2 + O(t)
+            sage: z + (K(1) + K(1))
+            2 + O(t)
+            sage: (K(1) - K(1)) - z
+            O(t)
         """
         cdef pAdicZZpXCRElement right = <pAdicZZpXCRElement>_right
         cdef pAdicZZpXCRElement ans
         cdef long tmpL
         cdef ZZ_pX_c tmpP
+        # A negative relprec flags a pending normalization. Its
+        # magnitude still counts the available digits in the zero cases.
+        cdef long srprec = abs(self.relprec)
+        cdef long rrprec = abs(right.relprec)
         if self.relprec == 0:
-            if self.ordp >= right.ordp + right.relprec: # or self._is_exact_zero()
+            if self.ordp >= right.ordp + rrprec:
                 return right
             elif self.ordp <= right.ordp:
                 ans = self._new_c(0)
@@ -2077,7 +2095,7 @@ cdef class pAdicZZpXCRElement(pAdicZZpXElement):
                 ans.ordp = right.ordp
             return ans
         if right.relprec == 0:
-            if right.ordp >= self.ordp + self.relprec: # or right._is_exact_zero()
+            if right.ordp >= self.ordp + srprec:
                 return self
             elif right.ordp <= self.ordp:
                 ans = self._new_c(0)
@@ -2089,12 +2107,6 @@ cdef class pAdicZZpXCRElement(pAdicZZpXElement):
                     ans.relprec = -ans.relprec
                 ans.ordp = self.ordp
             return ans
-        cdef long srprec = self.relprec
-        if srprec < 0:
-            srprec = -srprec
-        cdef long rrprec = right.relprec
-        if rrprec < 0:
-            rrprec = -rrprec
         if self.ordp == right.ordp:
             # The relative precision of the sum is the minimum of the relative precisions in this case, possibly decreasing if we got cancellation
             # Since the valuations are the same, we could just add the units, if they had the same modulus.
