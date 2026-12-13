@@ -529,6 +529,20 @@ cdef class NumberFieldElement_quadratic(NumberFieldElement_absolute):
             sage: cf6c(z3)                                                              # needs sage.symbolic
             -zeta6
 
+        The exact imaginary part must use the target embedding even
+        when the source generator maps to the conjugate generator::
+
+            sage: K = CyclotomicField(4)
+            sage: L = CyclotomicField(4, embedding=-CDF.gen())
+            sage: y = L(K.gen())
+            sage: y == -L.gen(), y.imag(), (-L.gen()).imag(), loads(dumps(y)).imag()
+            (True, 1, 1, 1)
+            sage: K(L.gen()).imag()
+            -1
+            sage: M = CyclotomicField(6, embedding=CDF.zeta(6).conjugate())
+            sage: M(z3).imag() == z3.imag() == (-M.gen()).imag()
+            True
+
         AUTHOR:
 
         - Joel B. Mohler (original version)
@@ -566,15 +580,14 @@ cdef class NumberFieldElement_quadratic(NumberFieldElement_absolute):
             else:
                 # n = 3, new_n = 6
                 conjugate = rel == 4
-            x2 = <NumberFieldElement_quadratic>(self._new())
-            x2._parent = new_parent
+            # Take the parent, radicand and embedding flag from the target.
+            x2 = (<NumberFieldElement_quadratic?>new_parent._zero_element)._new()
             mpz_set(x2.a, self.a)
             if conjugate:
                 mpz_neg(x2.b, self.b)
             else:
                 mpz_set(x2.b, self.b)
             mpz_set(x2.denom, self.denom)
-            x2.D = self.D
             return x2
 
         cdef NumberFieldElement x
