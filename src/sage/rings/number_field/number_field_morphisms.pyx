@@ -881,6 +881,24 @@ cdef class CyclotomicFieldConversion(Map):
             Traceback (most recent call last):
             ...
             ValueError: Element b has no image in the codomain
+
+        Both sixth roots reduce to -1. Rational elements are still
+        determined even when the primitive roots are indistinguishable::
+
+            sage: # needs sage.rings.padics
+            sage: U = Qq(9, 8, names='i')
+            sage: x = polygen(U)
+            sage: T.<t> = U.extension((1+x)^6 + (1+x)^3 + 1)
+            sage: i = T(U.teichmuller(U.residue_field().zeta(4)))
+            sage: A.<a> = CyclotomicField(12, embedding=(i*(1+t)^3).add_bigoh(3))
+            sage: B.<b> = CyclotomicField(18, embedding=-(1+t))
+            sage: g = CyclotomicFieldConversion(B, A)
+            sage: g(B(7))
+            7
+            sage: g(b^3)
+            Traceback (most recent call last):
+            ...
+            PrecisionError: the available embeddings give different images
         """
         if self.phi is None:
             from sage.rings.number_field.number_field import CyclotomicField
@@ -905,12 +923,12 @@ cdef class CyclotomicFieldConversion(Map):
                     # The intersection is the d-th cyclotomic field.
                     # Match its generator in the given common field.
                     r = K._n() // d
-                    e = L._log_gen(k(K.gen() ** r))
-                    if e is None:
+                    powers = _cyclotomic_exponents(L, k(K.gen() ** r), d)
+                    if not powers:
                         raise ValueError("cannot identify the common root of unity")
                     D = CyclotomicField(d)
-                    M = CyclotomicField(K._n())
-                    self.from_common = D.hom([L.gen() ** e])
+                    M = CyclotomicField(K._n(), embedding=None)
+                    self.from_common = [D.hom([L.gen() ** e]) for e in powers]
                     self.phi = D.hom([M.gen() ** r])
                     self.use_power_basis = True
                 else:
@@ -926,6 +944,14 @@ cdef class CyclotomicFieldConversion(Map):
             else:
                 y = M(x)
             z = self.phi.preimage(y)
-            return z if self.from_common is None else self.from_common(z)
         except ValueError:
             raise ValueError('Element {} has no image in the codomain'.format(x))
+        if self.from_common is None:
+            return z
+        # The value may be determined even if the generator is not.
+        image = self.from_common[0](z)
+        for h in self.from_common[1:]:
+            if h(z) != image:
+                from sage.rings.padics.precision_error import PrecisionError
+                raise PrecisionError("the available embeddings give different images")
+        return image
