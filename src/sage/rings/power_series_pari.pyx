@@ -70,7 +70,8 @@ AUTHORS:
 
 from cypari2.gen cimport Gen as pari_gen
 from cypari2.pari_instance cimport get_var
-from cypari2.paridecl cimport gel, typ, lg, valp, varn, t_POL, t_SER, t_RFRAC, t_VEC
+from cypari2.paridecl cimport gequal0, t_INT
+from cypari2.paridecl cimport gel, typ, lg, valp, serprec, varn, t_POL, t_SER, t_RFRAC, t_VEC
 from sage.libs.pari import pari
 
 from sage.rings.polynomial.polynomial_element cimport Polynomial
@@ -78,6 +79,7 @@ from sage.rings.power_series_ring_element cimport PowerSeries
 from sage.structure.element cimport Element
 from sage.structure.parent cimport Parent
 from sage.rings.infinity import infinity
+from sage.rings.integer_ring import ZZ
 
 
 cdef PowerSeries_pari construct_from_pari(parent, pari_gen g):
@@ -96,14 +98,43 @@ cdef PowerSeries_pari construct_from_pari(parent, pari_gen g):
         sage: R.<z> = LaurentSeriesRing(QQ, implementation='pari')
         sage: (z^-2).prec()
         +Infinity
+
+    A quotient starting at or beyond the default precision has an
+    empty prefix, also after an arithmetic operation::
+
+        sage: A = PowerSeriesRing(QQ, 's', default_prec=5, implementation='pari')
+        sage: s = A.gen()
+        sage: f = s^6 / (1 - s)
+        sage: f.prec(), bool(f), f.list(), (-f).prec()
+        (5, False, [], 5)
+        sage: (s^4 / (1 - s)).list()
+        [0, 0, 0, 0, 1]
+
+    After cancellation the precision is still the absolute cutoff::
+
+        sage: A = PowerSeriesRing(GF(17), 's', implementation='pari')
+        sage: f = A([1, 1], prec=3)
+        sage: z = f - A([1, 1, 0, 1], prec=3)
+        sage: z.prec(), z.list(), z[:].prec(), (-z).prec()
+        (3, [], 3, 3)
+        sage: z[3]
+        Traceback (most recent call last):
+        ...
+        IndexError: index out of range
+        sage: g = pari('Mod(0,17) + O(s^3)')
+        sage: A(g).prec(), A(g, prec=5).prec(), A(g, prec=2).prec()
+        (3, 3, 2)
     """
     cdef long t = typ(g.g)
     v = parent.variable_name()
     if t == t_SER and varn(g.g) == get_var(v):
-        prec = lg(g.g) - 2 + valp(g.g)
+        # Zero series can carry a modular zero in an extra word.
+        prec = serprec(g.g, varn(g.g))
     elif t == t_RFRAC and pari.denominator(g) != 1:
         prec = parent.default_prec()
-        g = g.Ser(v, prec - g.valuation(v))
+        # Ser takes a relative length.  For a valuation above prec
+        # a negative length would select the PARI default instead.
+        g = g + pari(0).Ser(v, prec)
     else:
         prec = infinity
     cdef PowerSeries_pari x = PowerSeries_pari.__new__(PowerSeries_pari)
@@ -111,6 +142,26 @@ cdef PowerSeries_pari construct_from_pari(parent, pari_gen g):
     x._prec = prec
     x.g = g
     return x
+
+
+cdef list _uncertain_coefficients(pari_gen g, R):
+    """
+    Return the coefficients of a nonnegative PARI series comparing
+    equal to zero.  Its polynomial part may forget all coefficients
+    after the first inexact zero.  Strip only exact integer padding.
+    """
+    if typ(g.g) != t_SER or valp(g.g) < 0:
+        raise ValueError('expected a power series of nonnegative valuation')
+    cdef long end = lg(g.g)
+    if end == 2 or valp(g.g) == serprec(g.g, varn(g.g)):
+        return []
+    G = g.fixGEN()
+    while end > 2 and typ(gel(G, end - 1)) == t_INT and gequal0(gel(G, end - 1)):
+        end -= 1
+    if end == 2:
+        return []
+    return ([R.zero()] * valp(G)
+            + [R(g.new_ref(gel(G, i))) for i in range(2, end)])
 
 
 cdef class PowerSeries_pari(PowerSeries):
@@ -139,6 +190,62 @@ cdef class PowerSeries_pari(PowerSeries):
             sage: TestSuite(q).run()
             sage: f = q - q^3 + O(q^10)
             sage: TestSuite(f).run()
+
+        Neither a Sage series nor a PARI series can supply extra
+        terms on conversion. Truncate before changing coefficients::
+
+            sage: R = PowerSeriesRing(ZZ, 's', implementation='pari')
+            sage: A = PowerSeriesRing(QQ, 's')
+            sage: R(A([1, 2], prec=4), prec=9).prec()
+            4
+            sage: R(pari('1 + O(s^4)'), prec=9).prec()
+            4
+            sage: R(pari('1 + s^2/2 + O(s^4)'), prec=2)
+            1 + O(s^2)
+            sage: h = R(pari('s^2 + O(s^4)'), prec=1)
+            sage: bool(h), h.list(), h.__pari__()
+            (False, [], O(s))
+            sage: A = PowerSeriesRing(QQ, 's', implementation='pari')
+            sage: A(pari('1/s'), prec=3)
+            Traceback (most recent call last):
+            ...
+            ValueError: series has negative valuation
+            sage: B = PowerSeriesRing(Qp(17), 's', implementation='pari')             # needs sage.rings.padics
+            sage: z = B(pari('O(17^3)*s + O(s^5)'), prec=3)                          # needs sage.rings.padics
+            sage: z[1].precision_absolute(), z.prec(), (-z).prec()                    # needs sage.rings.padics
+            (3, 3, 3)
+
+        Convert a rational function in the coefficient field before
+        expanding it, including when a factor cancels on reduction::
+
+            sage: T = PowerSeriesRing(GF(17), 's', implementation='pari')
+            sage: T(pari('1/(1-s)'), prec=3).list()
+            [1, 1, 1]
+            sage: T(pari('1/(2-s)'), prec=3).list()
+            [9, 13, 15]
+            sage: T(pari('(s+17)/s'), prec=3).list()
+            [1]
+
+        A fraction over the integers can have nonintegral power series
+        coefficients. Check only the requested prefix::
+
+            sage: T = PowerSeriesRing(ZZ, 'x', implementation='pari')
+            sage: T(pari('1/(2-x)'), prec=3)
+            Traceback (most recent call last):
+            ...
+            TypeError: power series has nonintegral coefficients
+            sage: T(pari('4/(2-x)'), prec=2)
+            2 + x + O(x^2)
+            sage: T(pari('4/(2-x)'), prec=3)
+            Traceback (most recent call last):
+            ...
+            TypeError: power series has nonintegral coefficients
+            sage: T(pari('x^4/(2-x)'), prec=2)
+            O(x^2)
+            sage: T(pari('1/x'), prec=3)
+            Traceback (most recent call last):
+            ...
+            ValueError: series has negative valuation
         """
         cdef Parent f_parent
         cdef pari_gen g
@@ -150,15 +257,26 @@ cdef class PowerSeries_pari(PowerSeries):
         if isinstance(f, PowerSeries):  # not only PowerSeries_pari
             f_parent = (<PowerSeries>f)._parent
             if f_parent is parent:
-                if prec is infinity:
-                    prec = (<PowerSeries>f)._prec
+                prec = min(prec, (<PowerSeries>f)._prec)
                 g = f.__pari__()
             elif R.has_coerce_map_from(f_parent):
                 g = R.coerce(f).__pari__()
             else:
-                if prec is infinity:
-                    prec = f.prec()
-                g = f.polynomial().change_ring(R).__pari__()
+                prec = min(prec, f.prec())
+                if isinstance(f, PowerSeries_pari) and prec < f.prec():
+                    # Cut before extracting a possibly very long list.
+                    u = f_parent.variable_name()
+                    h = f.__pari__() + pari(0).Ser(u, prec)
+                    if not h:
+                        p = f_parent._poly_ring()(_uncertain_coefficients(h, f.base_ring()))
+                    else:
+                        p = f_parent._poly_ring()(h.truncate())
+                else:
+                    p = f.polynomial()
+                    if prec < f.prec():
+                        p = p.truncate(prec)
+                # Use the target variable, including on explicit renaming.
+                g = P(p.list()).__pari__()
         elif isinstance(f, Polynomial):
             f_parent = (<Polynomial>f)._parent
             if f_parent is P:
@@ -175,14 +293,35 @@ cdef class PowerSeries_pari(PowerSeries):
             elif t == t_SER and varn(g.g) == get_var(v):
                 if valp(g.g) < 0:
                     raise ValueError('series has negative valuation')
-                if prec is infinity:
-                    prec = lg(g.g) - 2 + valp(g.g)
-                g = P(g.Pol(v)).__pari__()
+                bound = serprec(g.g, varn(g.g))
+                if prec < bound:
+                    g = g + pari(0).Ser(v, prec)
+                else:
+                    prec = bound
+                if not g and lg(g.g) > 2:
+                    g = pari(_uncertain_coefficients(g, R)).Polrev(v)
+                else:
+                    g = P(g.Pol(v)).__pari__()
             elif t == t_RFRAC:
                 if prec is infinity:
                     prec = parent.default_prec()
-                g = P.fraction_field()(g).__pari__()
-                g = g.Ser(v, prec - g.valuation(v))
+                from sage.categories.finite_fields import FiniteFields
+                fraction = P.fraction_field()(g)
+                if R in FiniteFields() and R.is_prime_field():
+                    # Polynomial conversion can lift the coefficients to
+                    # integers. Retain the modulus during PARI division.
+                    num = pari(fraction.numerator().list()).Polrev(v)
+                    den = pari(fraction.denominator().list()).Polrev(v)
+                    g = num / den
+                else:
+                    g = fraction.__pari__()
+                if g.valuation(v) < 0:
+                    raise ValueError('series has negative valuation')
+                if R is ZZ:
+                    # Cut before testing the common denominator over QQ.
+                    g = g + pari(0).Ser(v, prec)
+                    if g.denominator(1) != 1:
+                        raise TypeError('power series has nonintegral coefficients')
             elif t == t_VEC:
                 g = P(g.Polrev(v)).__pari__()
             else:
@@ -195,10 +334,9 @@ cdef class PowerSeries_pari(PowerSeries):
         if prec is infinity:
             self.g = g
         else:
-            if not g:
-                self.g = g.Ser(v, prec)
-            else:
-                self.g = g.Ser(v, prec - g.valuation(v))
+            # This also handles false-valued polynomials such as
+            # O(17^3)*s, which have positive, finite s-adic order.
+            self.g = g + pari(0).Ser(v, prec)
 
         PowerSeries.__init__(self, parent, prec)
 
@@ -488,6 +626,8 @@ cdef class PowerSeries_pari(PowerSeries):
         if n < 0:
             return self.base_ring().zero()
 
+        if n >= self._prec:
+            raise IndexError('index out of range')
         t = typ(self.g.g)
         if t == t_POL or t == t_SER:
             h = self.g[n]
@@ -646,11 +786,18 @@ cdef class PowerSeries_pari(PowerSeries):
             sage: S.<u> = PowerSeriesRing(pAdicRing(5), implementation='pari')
             sage: (2 + u).list()
             [2 + O(5^20), 1 + O(5^20)]
+            sage: f = S(pari('O(5^3)*u + O(5^4)*u^2 + O(u^5)'))
+            sage: f.list()
+            [0, O(5^3), O(5^4)]
+            sage: f[2].precision_absolute()
+            4
         """
         cdef pari_gen g = self.g
         cdef long vn = get_var(self._parent.variable_name())
         R = self.base_ring()
         if typ(g.g) == t_SER and varn(g.g) == vn:
+            if not g:
+                return _uncertain_coefficients(g, R)
             g = g.truncate()
         if typ(g.g) == t_POL and varn(g.g) == vn:
             # t_POL has 2 codewords.  Use new_ref instead of g[i] for speed.

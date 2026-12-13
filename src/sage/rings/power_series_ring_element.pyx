@@ -2919,12 +2919,25 @@ cdef class PowerSeries(AlgebraElement):
             O(x)
             sage: pari(O(x^0))                                                          # needs sage.libs.pari
             O(x^0)
+
+        An inexact zero of positive order does not extend the series::
+
+            sage: A = PowerSeriesRing(Qp(17), 'x')                                      # needs sage.rings.padics
+            sage: f = A([0, 0, Qp(17)(0, 3)], prec=5)                                  # needs sage.rings.padics
+            sage: pari(f)                                                               # needs sage.libs.pari sage.rings.padics
+            O(17^3)*x^2 + O(x^5)
         """
         n = self.prec()
         s = self.truncate().__pari__()  # PARI polynomial
         if n is not infinity:
             v = s.variable()
-            s = s.Ser(v, n - s.valuation(v) if s else n)
+            if s:
+                s = s.Ser(v, n - s.valuation(v))
+            else:
+                # A false-valued polynomial can have finite positive
+                # valuation. Supply the absolute precision directly.
+                from sage.libs.pari import pari
+                s = s + pari(0).Ser(v, n)
         return s
 
 

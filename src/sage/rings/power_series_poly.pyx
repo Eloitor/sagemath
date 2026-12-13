@@ -45,10 +45,28 @@ cdef class PowerSeries_poly(PowerSeries):
             sage: R.<T> = PowerSeriesRing(QQ)
             sage: R(pari('1 + O(T)'))                                                   # needs sage.libs.pari
             1 + O(T)
+            sage: R(pari('1 + O(T^4)'), prec=8).prec()                                 # needs sage.libs.pari
+            4
+            sage: ZZ[['T']](pari('1 + T^3/2 + O(T^4)'), prec=2)                        # needs sage.libs.pari
+            1 + O(T^2)
             sage: R(pari('1/T + O(T)'))                                                 # needs sage.libs.pari
             Traceback (most recent call last):
             ...
             ValueError: series has negative valuation
+
+        Keep all error terms, even if the series compares equal to zero
+        after truncation. A modular zero can occupy an extra PARI slot::
+
+            sage: A = PowerSeriesRing(Qp(17), 'x')                                      # needs sage.rings.padics
+            sage: f = pari('O(17^3)*x + O(17^4)*x^3 + x^4 + O(x^6)')                   # needs sage.libs.pari
+            sage: A(f, prec=4).list()                                                   # needs sage.libs.pari sage.rings.padics
+            [0, O(17^3), 0, O(17^4)]
+            sage: T = PowerSeriesRing(QQ[['z']], 'x')
+            sage: T(pari('O(z^4)+O(z^2)*x^2+O(x^4)')).list()                            # needs sage.libs.pari
+            [O(z^4), 0, O(z^2)]
+            sage: B = PowerSeriesRing(GF(17), 'x')
+            sage: B(pari('Mod(0,17) + O(x^5)')).prec()                                  # needs sage.libs.pari
+            5
         """
         R = parent._poly_ring()
         if isinstance(f, Element):
@@ -65,11 +83,27 @@ cdef class PowerSeries_poly(PowerSeries):
                 else:
                     f = R(None)
         elif isinstance(f, pari_gen) and f.type() == 't_SER':
-            if f._valp() < 0:
+            val = f._valp()
+            if val < 0:
                 raise ValueError('series has negative valuation')
-            if prec is infinity:
-                prec = f.length() + f._valp()
-            f = R(f.truncate())
+            v = f.variable()
+            bound = int(f.serprec(v))
+            prec = min(prec, bound)
+            if prec <= val:
+                f = R.zero()
+            else:
+                if prec < bound:
+                    from sage.libs.pari import pari
+                    f = f + pari(0).Ser(v, prec)
+                if f:
+                    f = R(f.truncate())
+                else:
+                    # truncate() may keep only the first inexact zero.
+                    # Vec starts at val and Polrev strips exact padding.
+                    f = R(f.Vec().Polrev(v) * v**val)
+            # Already truncated in PARI. A second truncation can lose
+            # trailing errors over a power series coefficient ring.
+            check = False
         else:
             if f:
                 f = R(f, check=check)
