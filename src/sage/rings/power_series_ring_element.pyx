@@ -134,6 +134,10 @@ cdef _valuation_for_product(PowerSeries f):
                 break
             if c.precision_absolute() < limit:
                 return Integer(i)
+            # Even with no unknown series tail, an inner coefficient
+            # can vary. Inspect only apparent zeros before v.
+            if isinstance(c, PowerSeries) and _valuation_for_product(c) is not infinity:
+                return Integer(i)
     return v
 
 
@@ -947,6 +951,23 @@ cdef class PowerSeries(AlgebraElement):
             sage: h = 1 + O(x^4)
             sage: (x*h).prec(), (R([A.zero().add_bigoh(3), 1])*h).prec()
             (5, 4)
+
+        With a series as coefficient the first varying position may
+        lie inside a coefficient with infinite series precision::
+
+            sage: # needs sage.rings.padics
+            sage: K.<a> = Qq(9, 10)
+            sage: S.<s> = K[[]]
+            sage: P.<t> = S[[]]
+            sage: b = S([0, K.zero().add_bigoh(3)])
+            sage: f = P([0, b, 1], prec=9)
+            sage: g = P([1], prec=4)
+            sage: f[1].prec(), f[1][1]
+            (+Infinity, O(3^3))
+            sage: (f*g).prec(), (g*f).prec()
+            (5, 5)
+            sage: (P([0, S.zero(), 1], prec=9)*g).prec()
+            6
         """
         cdef PowerSeries right = <PowerSeries>right_r
         sp = self._prec
