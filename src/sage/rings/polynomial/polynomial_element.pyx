@@ -4341,6 +4341,32 @@ cdef class Polynomial(CommutativePolynomial):
             Traceback (most recent call last):
             ...
             ValueError: cannot differentiate with respect to y
+
+        Coefficients past the apparent degree contribute to the derivative,
+        even when the polynomial compares equal to zero::
+
+            sage: S.<s> = QQ[[]]
+            sage: P.<x> = S[]
+            sage: for a in [0, 1]:
+            ....:     f = P([a, O(s^4)])
+            ....:     print(f.derivative().list())
+            [O(s^4)]
+            [O(s^4)]
+
+        Multiplication by the index can increase the precision::
+
+            sage: K = Qp(3, 10)
+            sage: P.<x> = K[]
+            sage: f = P([1, 0, 0, K.zero().add_bigoh(3)])
+            sage: f.derivative().list()[2]
+            O(3^4)
+
+        The index can kill the entire uncertainty in positive characteristic::
+
+            sage: S.<s> = GF(2)[[]]
+            sage: P.<x> = S[]
+            sage: P([1, 0, O(s^4)]).derivative().list()
+            []
         """
         if var is not None and var != self._parent.gen():
             try:
@@ -4349,10 +4375,21 @@ cdef class Polynomial(CommutativePolynomial):
             except AttributeError:
                 raise ValueError(f'cannot differentiate with respect to {var}')
 
-        # compute formal derivative with respect to generator
+        # A finite precision zero can move to a different index.  The
+        # generic fast constructor may also trim it after multiplication.
+        cdef Py_ssize_t n, degree
+        if hasattr(self, 'prec_degree'):
+            coeffs = self.list(copy=False)
+            try:
+                ch = self._parent.characteristic()
+            except NotImplementedError:
+                ch = 0
+            return self._parent([n * coeffs[n] if not ch or n % ch else self._parent._base.zero()
+                                 for n in range(1, len(coeffs))])
+
         if self.is_zero():
             return self
-        cdef Py_ssize_t n, degree = self.degree()
+        degree = self.degree()
         if degree == 0:
             return self._parent.zero()
         coeffs = self.list(copy=False)
