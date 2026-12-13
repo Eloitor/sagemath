@@ -240,6 +240,16 @@ cdef _zero_tail(PowerSeries f, s, prec, width, k):
     return f.parent()(coeffs, prec=prec)
 
 
+cdef bint _four_multiple(PowerSeries f) except -1:
+    # Called only in dense capped p-adic rings. An omitted coefficient
+    # at a finite absolute cap would need a separate precision analysis.
+    R = f.base_ring()
+    if R.prime() != 2 or not R.is_capped_relative() or f[0].valuation():
+        return False
+    bound = 2 * R.absolute_ramification_index()
+    return all(x.valuation() >= bound for x in f.polynomial().list(copy=False)[1:])
+
+
 cdef _square_series(PowerSeries f, s, prec):
     # The constant root s is fixed. Compute the next coefficient
     # from 2*s*b[j] = f[j] - sum(b[i]*b[j-i], 0 < i < j).
@@ -249,7 +259,35 @@ cdef _square_series(PowerSeries f, s, prec):
             x.precision_absolute() < R.zero().precision_absolute()
             for x in f.polynomial().list(copy=False)[1:]):
         return f.parent()([s], f.prec())
-    if not R.is_field() and (R.prime() == 2 or s.valuation() > 0):
+    # For f = s^2 + 4*A with s a unit, solve s*H + H^2 = A for
+    # H with zero constant. This only inverts s in the integer ring.
+    scaled = not R.is_field() and _four_multiple(f)
+    # More generally f = (s + b*t)^2 + 4*A with A(0) = A'(0) = 0.
+    # Here b = f[1]/(2*s) and H starts at degree two. Keep the
+    # conservative guard if any of the divisibilities is uncertain.
+    linear = False
+    if (not scaled and not R.is_field() and R.is_capped_relative()
+            and R.prime() == 2 and not s.valuation() and f.prec() >= 2):
+        e = R.absolute_ramification_index()
+        if f[1].valuation() >= e:
+            u = s.inverse_of_unit()
+            b = R(f[1] / R(2)) * u
+            # A finite input of length two or three specifies only a
+            # square prefix. A shorter output request does not weaken
+            # the square test on a longer input.
+            if f.prec() == 2:
+                return f.parent()([s, b], prec=2)
+            # Square a single ball. Multiplying two independent copies
+            # loses the extra precision from (b + 2*x)^2 - b^2.
+            delta = f[2] - b**2
+            if f.prec() == 3 and delta.valuation() >= e:
+                c = R(delta / R(2)) * u
+                return f.parent()([s, b, c], prec=3)
+            if (f[1].precision_absolute() >= 2*e and delta.valuation() >= 2*e
+                    and all(x.valuation() >= 2*e
+                            for x in f.polynomial().list(copy=False)[3:])):
+                linear = scaled = True
+    if not scaled and not R.is_field() and (R.prime() == 2 or s.valuation() > 0):
         from sage.rings.padics.precision_error import PrecisionError
         raise PrecisionError("the derivative of the square is not a unit")
     if prec is None or prec is infinity:
@@ -259,13 +297,33 @@ cdef _square_series(PowerSeries f, s, prec):
         k = tail[0].precision_absolute()
         if k is not infinity and all(x.precision_absolute() == k for x in tail):
             return _zero_tail(f, s, prec, len(tail), k)
-    inv = (s + s).inverse_of_unit()
+    inv = (s if scaled else s + s).inverse_of_unit()
+    if scaled:
+        four = R(4)
     coeffs = [s]
     for j in range(1, prec):
-        a = f[j]
-        for i in range(1, j):
-            a -= coeffs[i] * coeffs[j-i]
+        # Pair i and j-i. In particular at 2 these are the same
+        # product, so its contribution is twice a single ball.
+        if linear and j == 1:
+            coeffs.append(R.zero())
+            continue
+        a = delta if linear and j == 2 else f[j]
+        if scaled:
+            a = R(a / four)
+        if linear and j > 2:
+            a -= b * coeffs[j-1]
+        if j > 2:
+            cross = coeffs[1] * coeffs[j-1]
+            for i in range(2, (j+1) // 2):
+                cross += coeffs[i] * coeffs[j-i]
+            a -= 2 * cross
+        if not j % 2:
+            a -= coeffs[j//2] * coeffs[j//2]
         coeffs.append(a * inv)
+    if scaled:
+        coeffs = [s] + [2*h for h in coeffs[1:]]
+        if linear and prec > 1:
+            coeffs[1] = b
     return f.parent()(coeffs, prec=prec)
 
 
@@ -1879,8 +1937,15 @@ cdef class PowerSeries(AlgebraElement):
             R = self.base_ring()
             if (_dense_padic(self) and not R.is_field()
                     and (R.prime() == 2 or self[0].valuation() > 0)
+                    and not _four_multiple(self)
                     and any(x.precision_absolute() < R.zero().precision_absolute()
                             for x in self.polynomial().list(copy=False)[1:])):
+                if (R.is_capped_relative() and R.prime() == 2
+                        and not self[0].valuation() and self.prec() in (2, 3)):
+                    if not self[0].is_square():
+                        return False
+                    self.sqrt()
+                    return True
                 from sage.rings.padics.precision_error import PrecisionError
                 raise PrecisionError("an uncertain coefficient may affect squareness")
             return self[0].is_square()
@@ -2060,6 +2125,52 @@ cdef class PowerSeries(AlgebraElement):
             (7, 4)
             sage: T([0, 0, 1, 2, 1]).sqrt(prec=6).prec()
             6
+
+        A unit square with nonconstant coefficients divisible by four
+        admits an integral root even at two::
+
+            sage: # needs sage.rings.padics
+            sage: A = Zp(2, 12)
+            sage: T.<t> = A[[]]
+            sage: f = T([1, 4], prec=10)
+            sage: f.is_square(), f.sqrt().parent() is T, f.sqrt()^2 == f
+            (True, True, True)
+            sage: g = T([1, A.zero().add_bigoh(2)], prec=10)
+            sage: g.is_square(), g.nth_root(2)[4], g.square_root()[5]
+            (True, O(2), O(2^2))
+
+        A linear square modulo four also gives an integral branch.
+        The linear coefficient of the root need not be even::
+
+            sage: # needs sage.rings.padics
+            sage: R = Zp(2, 20)
+            sage: T.<t> = R[[]]
+            sage: f = T([1, 2, 1, 4], prec=15)
+            sage: y = f.sqrt()
+            sage: y.parent() is T, y^2 == f, y[1] == y[0], y[3] == 2*y[0]
+            (True, True, True, True)
+            sage: f.nth_root(2, prec=2).prec()
+            2
+            sage: f.is_square(), len(f.sqrt(all=True))
+            (True, 2)
+
+        A linear term known modulo four determines the square of
+        its half modulo four. Short inputs need fewer conditions::
+
+            sage: # needs sage.rings.padics
+            sage: A = Zp(2, 12)
+            sage: T.<t> = A[[]]
+            sage: f = T([1, A(2, 2), 1, 4], prec=6)
+            sage: h = f.sqrt()
+            sage: h[2].precision_absolute() >= 1 and h^2 == f
+            True
+            sage: T([1, 2], prec=2).sqrt().prec()
+            2
+            sage: g = T([1, 2, 3], prec=3)
+            sage: g.is_square(), g.nth_root(2)^2 == g
+            (True, True)
+            sage: T([1, A(0, 1)], prec=2).is_square()
+            True
 
         Over a domain the square roots of lifts of ``O(t^7)``, when
         they exist, are zero through degree three. The bound is attained
