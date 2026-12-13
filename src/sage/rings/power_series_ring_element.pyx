@@ -1907,6 +1907,20 @@ cdef class PowerSeries(AlgebraElement):
             sage: ((1+x)^5).nth_root(5)
             1 + x
 
+        A cutoff at or before the order of the root leaves an empty
+        prefix. Still check that the leading coefficient admits a root::
+
+            sage: (x^4 + x^5).nth_root(2, prec=1)
+            O(x^1)
+            sage: (x^4 + x^5).nth_root(2, prec=2)
+            O(x^2)
+            sage: (1 + x).nth_root(2, prec=0)
+            O(x^0)
+            sage: (2*x^4 + x^5).nth_root(2, prec=1)
+            Traceback (most recent call last):
+            ...
+            ValueError: not a perfect 2nd power
+
         Check precision on `O(x^r)`::
 
             sage: O(x^4).nth_root(2)
@@ -1942,7 +1956,9 @@ cdef class PowerSeries(AlgebraElement):
             prec = min(maxprec, prec)
 
         p = self.polynomial()
-        q = p._nth_root_series(n, prec)
+        # After removing the leading monomial, Newton iteration needs
+        # at least one coefficient. Truncate to the requested order below.
+        q = p._nth_root_series(n, max(prec, val // n + 1))
         ans = self.parent()(q)
         if not (self.prec() == infinity and q.degree() * n <= prec and q**n == p):
             ans = ans.add_bigoh(prec)
