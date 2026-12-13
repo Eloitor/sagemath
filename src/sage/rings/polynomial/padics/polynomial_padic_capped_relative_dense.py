@@ -948,7 +948,10 @@ class Polynomial_padic_capped_relative_dense(Polynomial_generic_cdv, Polynomial_
         INPUT:
 
         - ``degree`` -- ``None`` or integer; if specified, truncate or zero
-          pad the list of coefficients to this degree before reversing it
+        pad the list of coefficients to this degree before reversing it.
+        The default uses the apparent degree returned by :meth:`degree`.
+        To include an uncertain leading coefficient, specify the degree
+        explicitly.
 
         EXAMPLES::
 
@@ -974,8 +977,32 @@ class Polynomial_padic_capped_relative_dense(Polynomial_generic_cdv, Polynomial_
             sage: all(f.reverse(d) == Polynomial.reverse(f, d)
             ....:     for d in [None,0,1,2,3,4,5])
             True
+
+        Reading the coefficient list can drop exact zero padding.
+        The remaining coefficients must still go to the right indices::
+
+            sage: g = R([1, 0, 0]) + 1
+            sage: len(g.list()), g.reverse(3).list()
+            (1, [0, 0, 0, 2 + O(13^7)])
+            sage: g.reverse(1)[1]
+            2 + O(13^7)
+            sage: h = R([1, K.zero().add_bigoh(3), 0]) + R.zero()
+            sage: len(h.list()), h.reverse(2).list()
+            (2, [0, O(13^3), 1 + O(13^7)])
+
+        The degree of the integer representative can drop on reduction::
+
+            sage: u = R([1, 1]) + R([0, -1])
+            sage: u.reverse().list()
+            [1 + O(13^7)]
+            sage: u.reverse(1).list()
+            [O(13^7), 1 + O(13^7)]
+            sage: R.zero().reverse(2).is_zero()
+            True
         """
-        n = self._poly.degree() if degree is None else degree
+        n = self.degree() if degree is None else degree
+        if self._valbase is infinity or (degree is None and n < 0):
+            return self.parent().zero()
         zzlist = self._poly.list()[:(n + 1)] + [0] * (n - self._poly.degree())
         zzlist.reverse()
         relprec = self._relprecs[:(n + 1)] + [infinity] * (n - self.prec_degree())
@@ -988,7 +1015,10 @@ class Polynomial_padic_capped_relative_dense(Polynomial_generic_cdv, Polynomial_
         if self._list is None:
             L = None
         else:
-            L = self._list[:(n + 1)] + [self.base_ring()(0)] * (n - self.prec_degree())
+            # _comp_list strips exact trailing zeros without changing
+            # _relprecs. Pad the cache to n + 1 using its own length.
+            L = self._list[:(n + 1)]
+            L.extend([self.base_ring().zero()] * (n + 1 - len(L)))
             L.reverse()
         return Polynomial_padic_capped_relative_dense(self.parent(), (self._poly.parent()(zzlist), self._valbase, relprec, self._normalized, valadded, L), construct=True)
 
