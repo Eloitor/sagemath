@@ -2707,7 +2707,7 @@ cdef class PowerSeries(AlgebraElement):
 
     def V(self, n):
         r"""
-        If `f = \sum a_m x^m`, then this function returns
+        For a positive integer `n` and `f = \sum a_m x^m`, return
         `\sum a_m x^{nm}`.
 
         EXAMPLES::
@@ -2719,7 +2719,27 @@ cdef class PowerSeries(AlgebraElement):
             1 + x^6 + x^30
             sage: (p + O(x^20)).V(3)
             1 + x^6 + x^30 + O(x^60)
+
+        Substitution in a power series requires a positive exponent.
+        A negative exponent can introduce arbitrarily large poles, and
+        substituting 1 can give an infinite sum in the constant term::
+
+            sage: O(x^0).V(-1)
+            Traceback (most recent call last):
+            ...
+            ValueError: n must be positive
+            sage: (1 + x + O(x^3)).V(0)
+            Traceback (most recent call last):
+            ...
+            ValueError: n must be positive
+
+        For a polynomial and a negative exponent, use Laurent series::
+
+            sage: R.laurent_series_ring()(1 + x).V(-1)
+            x^-1 + 1
         """
+        if n <= 0:
+            raise ValueError("n must be positive")
         v = self.list()
         m = 0
         w = []
