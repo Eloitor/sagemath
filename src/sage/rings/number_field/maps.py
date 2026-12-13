@@ -43,6 +43,7 @@ from sage.categories.map import Map
 from sage.categories.homset import Hom
 from sage.categories.morphism import IdentityMorphism
 
+from sage.misc.lazy_attribute import lazy_attribute
 from sage.rings import rational_field
 
 QQ = rational_field.RationalField()
@@ -394,7 +395,8 @@ class MapRelativeNumberFieldToRelativeVectorSpace(NumberFieldIsomorphism):
 class NameChangeMap(NumberFieldIsomorphism):
     r"""
     A map between two isomorphic number fields with the same defining
-    polynomial but different variable names.
+    polynomial but different variable names. For absolute quadratic
+    fields the defining polynomials may differ by a nonzero scalar.
 
     EXAMPLES::
 
@@ -431,6 +433,36 @@ class NameChangeMap(NumberFieldIsomorphism):
         """
         NumberFieldIsomorphism.__init__(self, Hom(K, L))
 
+    @lazy_attribute
+    def _rebuild_quadratic(self):
+        """
+        Return whether copying would risk retaining an incompatible
+        square root or real or complex embedding.
+
+        TESTS::
+
+            sage: K.<a> = QuadraticField(2)
+            sage: K.change_names('s').structure()[0]._rebuild_quadratic
+            False
+
+        A generic absolute field of degree two does not store a
+        quadratic embedding flag. Its elements use a different class::
+
+            sage: from sage.rings.number_field.number_field import NumberField_absolute
+            sage: A = NumberField_absolute(polygen(QQ)^2 - 2, 'a')
+            sage: B = A.change_names('b')
+            sage: back, forth = B.structure()
+            sage: type(back(B.gen())) is type(A.gen()) and back(B.gen()) == A.gen()
+            True
+            sage: type(forth(A.gen())) is type(B.gen()) and forth(A.gen()) == B.gen()
+            True
+        """
+        K, L = self.domain(), self.codomain()
+        return (K.is_absolute() and K.degree() == 2
+                and (K.defining_polynomial() != L.defining_polynomial()
+                     or getattr(K, '_standard_embedding', None)
+                     != getattr(L, '_standard_embedding', None)))
+
     def _repr_type(self):
         r"""
         EXAMPLES::
@@ -456,9 +488,34 @@ class NameChangeMap(NumberFieldIsomorphism):
             c + 17*d
             sage: to_K(57*c + 19/8*d) # indirect doctest
             57*a + 19/8*b
+
+        The sign of a real quadratic element uses the embedding of
+        its parent, which can change when renaming the field::
+
+            sage: x = polygen(QQ)
+            sage: K.<a> = NumberField(x^2 - 2, embedding=RR(-1))
+            sage: D.<s> = K.change_names()
+            sage: back, forth = D.structure()
+            sage: back(s) == a and back(s) < 0 and forth(a) > 0
+            True
+
+        Making a quadratic polynomial monic can change the internal
+        square root even though the generators correspond::
+
+            sage: from sage.rings.number_field.structure import NameChange
+            sage: for c in [-1, 10007]:
+            ....:     K = NumberField(c*(x^2 - 2), 'a')
+            ....:     D = NumberField(x^2 - 2, 's', structure=NameChange(K))
+            ....:     back, forth = D.structure()
+            ....:     a, s = K.gen(), D.gen()
+            ....:     assert s*forth(a) == forth(a)*s == 2
+            ....:     assert a*back(s) == back(s)*a == 2
         """
-        y = x._copy_for_parent(self.codomain())
-        return y
+        K = self.codomain()
+        if self._rebuild_quadratic:
+            # A raw copy retains the source radicand and embedding.
+            return x.polynomial()(K.gen())
+        return x._copy_for_parent(K)
 
 
 class MapRelativeToAbsoluteNumberField(NumberFieldIsomorphism):
