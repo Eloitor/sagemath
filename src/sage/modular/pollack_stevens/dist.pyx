@@ -195,9 +195,48 @@ cdef class Dist(ModuleElement):
             (1 + O(7^5), 2 + O(7^4), 3 + O(7^3), 4 + O(7^2), 5 + O(7))
             sage: v.scale(2)
             (2 + O(7^5), 4 + O(7^4), 6 + O(7^3), 1 + 7 + O(7^2), 3 + O(7))
+
+        Extending the coefficient field preserves the stored moments
+        and their common power of the prime. A denominator used to
+        drop the last moment, and a positive shift requested an extra
+        entry outside the vector::
+
+            sage: K = Qp(7, 10)
+            sage: L.<i> = Qq(7^2, 10)
+            sage: D = OverconvergentDistributions(0, 7, 3, base=K)
+            sage: u = D([1, 2, 3], ord=-1).scale(i)
+            sage: u.precision_relative(), u._ord_p(), u.moment(2) == 3*i/7
+            (3, -1, True)
+            sage: V = Symk(2, base=K)
+            sage: v = V([1, 2, 3], ord=1).scale(i)
+            sage: v.parent() is Symk(2, base=L) and v.moment(2) == 21*i
+            True
+            sage: u.scale(L(7)).moment(2) == 3*i
+            True
+
+        Use the given extension if it already admits the base ring::
+
+            sage: x = polygen(L)
+            sage: F.<w> = L.extension(x^2 + 7*x + 7*i)
+            sage: a = V([1, 2, 3], ord=-1).scale(w)
+            sage: a.parent().base_ring() is F and a.moment(2) == 3*w/7
+            True
+
+        For overconvergent distributions over the integers, the stored
+        residues carry only the precision given by the filtration::
+
+            sage: E = OverconvergentDistributions(0, 7, 3, base=ZZ)
+            sage: y = E([1, 0, 3]).scale(K(1))
+            sage: [y.moment(j).precision_absolute() for j in range(3)]
+            [3, 2, 1]
+
+        A positive shift must leave the last unscaled digit intact
+        when the vector is first normalized over the integers::
+
+            sage: y = E([1, 2, 3], ord=1).scale(K(1))
+            sage: y.moment(2) == 21, y.moment(2).precision_absolute()
+            (True, 2)
         """
-        # if isinstance(self, Dist_long) and isinstance(left, (Integer, pAdicCappedRelativeElement, pAdicCappedAbsoluteElement, pAdicFixedModElement)):
-        #     return self._lmul_(left)
         R = left.parent()
         base = self.parent().base_ring()
         if base is R:
@@ -206,10 +245,21 @@ cdef class Dist(ModuleElement):
             return self._lmul_(base(left))
         else:
             from sage.categories.pushout import pushout
-            new_base = pushout(base, R)
+            new_base = R if R.has_coerce_map_from(base) else pushout(base, R)
             V = self.parent().change_ring(new_base)
-            scalar = new_base(left)
-            return V([scalar * new_base(self.moment(i)) for i in range(self.precision_absolute())])
+            # Change the coefficients of the unscaled vector, then use
+            # the same scalar action as for an element already over V.
+            if (not V.is_symk() and (base is ZZ or base is QQ)
+                    and isinstance(new_base, pAdicGeneric)):
+                # Integer and rational residues do not carry error terms.
+                e = new_base.absolute_ramification_index()
+                n = self.precision_relative()
+                entries = [new_base(self._unscaled_moment(j)).add_bigoh(e * (n - j))
+                           for j in range(n)]
+                v = V(entries, ord=self.ordp, normalize=False)
+            else:
+                v = V(self, normalize=False)
+            return v._lmul_(new_base(left))
 
     def is_zero(self, p=None, M=None) -> bool:
         r"""
