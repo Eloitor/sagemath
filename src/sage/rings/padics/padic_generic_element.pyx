@@ -1022,6 +1022,32 @@ cdef class pAdicGenericElement(LocalGenericElement):
         else:
             raise NotImplementedError
 
+    def _relative_ramified_matrix(self, base):
+        """
+        Return the multiplication matrix for capped relative Eisenstein
+        extensions over their immediate base, or ``None`` for other cases.
+
+        EXAMPLES::
+
+            sage: K.<a> = Qq(4, 8)
+            sage: L.<s> = K.extension(polygen(K)^2 - 2)
+            sage: z = L(0, 3)
+            sage: z._relative_ramified_matrix(K)
+            [O(2^2)   O(2)]
+            [O(2^2) O(2^2)]
+        """
+        parent = self.parent()
+        if (base is not parent.base_ring()
+                or getattr(parent, '_implementation', None) != 'Polynomial'
+                or not (parent.is_capped_relative() or parent.is_capped_absolute())):
+            return None
+
+        # Row i is self times the i-th power of the uniformizer.
+        # Missing coordinates still carry precision information.
+        from sage.matrix.constructor import matrix
+        return matrix(base, [(self << i)._polynomial_list(pad=True)
+                             for i in range(parent.relative_degree())])
+
     def norm(self, base=None):
         """
         Return the norm of this `p`-adic element over ``base``.
@@ -1062,10 +1088,28 @@ cdef class pAdicGenericElement(LocalGenericElement):
             sage: y = L.random_element()
             sage: (x*y).norm() == x.norm() * y.norm()  # not tested, known bug (see :issue:`32085`)
             True
+
+        Test a short approximation and a zero ball in a tower
+        (:issue:`32085`)::
+
+            sage: B.<b> = Qq(4, 8)
+            sage: T.<s> = B.extension(polygen(B)^2 - 2)
+            sage: (1 + s).add_bigoh(3).norm()
+            1 + 2 + O(2^2)
+            sage: T(1, 1).norm()
+            1 + O(2)
+            sage: T(0, 3).norm()
+            O(2^3)
+            sage: T(0, -3).norm(B)
+            O(2^-3)
         """
         parent = self.parent()
         if base is None:
             base = parent.base_ring()
+        M = self._relative_ramified_matrix(base)
+        if M is not None:
+            # A division-free calculation avoids choosing uncertain pivots.
+            return (-1)**M.nrows() * M.charpoly(algorithm='df')[0]
         poly = self.minimal_polynomial(base=base)
         polydeg = poly.degree()
         extdeg = parent.absolute_degree() // (base.absolute_degree() * polydeg)
@@ -1100,10 +1144,23 @@ cdef class pAdicGenericElement(LocalGenericElement):
             sage: y = L.random_element()
             sage: (x+y).trace() == x.trace() + y.trace()  # not tested, known bug (see :issue:`32085`)
             True
+
+        The trace of a finite approximation can coincide with zero
+        without being exact (:issue:`32085`)::
+
+            sage: B.<b> = Qq(4, 8)
+            sage: T.<s> = B.extension(polygen(B)^2 - 2)
+            sage: (1 + s).add_bigoh(3).trace()
+            2 + O(2^2)
+            sage: s.add_bigoh(3).trace(B)
+            O(2^2)
         """
         parent = self.parent()
         if base is None:
             base = parent.base_ring()
+        M = self._relative_ramified_matrix(base)
+        if M is not None:
+            return M.trace()
         poly = self.minimal_polynomial(base=base)
         polydeg = poly.degree()
         extdeg = parent.absolute_degree() // (base.absolute_degree() * polydeg)
