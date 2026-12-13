@@ -990,6 +990,27 @@ cdef class pAdicGenericElement(LocalGenericElement):
             sage: P = elt.minimal_polynomial()  # not tested, known bug (see :issue:`32111`)
             sage: P(elt) == 0  # not tested
             True
+
+        The first visible nonconstant term can certify the degree even
+        when the available powers appear linearly dependent (:issue:`32111`).
+        Here the valuation of ``u - 1`` is 4, coprime to 3::
+
+            sage: B.<b> = Qq(4, 8)
+            sage: T.<s> = B.extension(polygen(B)^3 - 2)
+            sage: u = (1 + 2*s).add_bigoh(6)
+            sage: f = u.minimal_polynomial('t', base=B)
+            sage: f.parent() is B['t'] and f.degree() == 3
+            True
+            sage: f == (f.parent().gen() - 1)^3 - 16
+            True
+
+        A short approximation can also give the right degree but the
+        wrong coefficients::
+
+            sage: U.<r> = B.extension(polygen(B)^2 - 2)
+            sage: g = (1 + r).add_bigoh(3).minimal_polynomial()
+            sage: g[0] == -1, g[1] == -2
+            (True, True)
         """
         parent = self.parent()
         R = parent.base_ring()
@@ -999,6 +1020,19 @@ cdef class pAdicGenericElement(LocalGenericElement):
         if base is parent:
             return polring([-self,1])
         elif base is R:
+            M = self._relative_ramified_matrix(base)
+            if M is not None and M.nrows() > 1:
+                # Subtract the constant coordinate. The valuations of the
+                # remaining terms are distinct modulo e. If the least one
+                # is known and coprime to e, the first e powers of the
+                # difference also have distinct valuations modulo e.
+                # Thus every lift generates the field extension.
+                e = M.nrows()
+                _, j = min((e * M[0, i].valuation() + i, i)
+                           for i in range(1, e))
+                if M[0, j] and ZZ(j).gcd(e) == 1:
+                    return M.charpoly(name, algorithm='df')
+
             from sage.modules.free_module import VectorSpace
             L = parent.fraction_field()
             K = base.fraction_field()
