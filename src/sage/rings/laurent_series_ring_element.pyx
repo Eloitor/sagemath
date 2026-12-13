@@ -167,7 +167,26 @@ cdef class LaurentSeries(AlgebraElement):
                 self.__n = 0
                 self.__u = parent._power_series_ring.zero()
             else:
-                self.__n = n
+                try:
+                    self.__n = n
+                except OverflowError:
+                    # An empty product or quotient can still have a
+                    # representable absolute cutoff. Never discard an
+                    # uncertain coefficient when moving the shift.
+                    if not f.base_ring().is_exact():
+                        z = f.base_ring().zero()
+                        if not hasattr(z, '_is_exact_zero') or not z._is_exact_zero():
+                            raise
+                        for c in f.list():
+                            if not c._is_exact_zero():
+                                raise
+                    if f.prec() is infinity:
+                        self.__n = 0
+                        self.__u = parent._power_series_ring.zero()
+                    else:
+                        self.__n = n + f.prec()
+                        self.__u = parent._power_series_ring(0, prec=0)
+                    return
                 self.__u = parent._power_series_ring(f)
         else:
             val = f.valuation()
@@ -967,11 +986,31 @@ cdef class LaurentSeries(AlgebraElement):
             sage: g = 1 - x + x^2 - x^4 + O(x^8)
             sage: f*g
             x^-3 - x^-2 + x^-1 + 4*x^4 + O(x^5)
+
+        An unrepresentable shift must not change sign. Over a ring
+        with zero divisors the leading term may disappear first::
+
+            sage: from ctypes import c_long, sizeof
+            sage: N = 2^(8 * sizeof(c_long) - 1)
+            sage: L.<t> = LaurentSeriesRing(QQ)
+            sage: L([1], N-1) * t
+            Traceback (most recent call last):
+            ...
+            OverflowError: ...
+            sage: A.<s> = LaurentSeriesRing(Zmod(4))
+            sage: (A([2, 1], -N) * A([2], -1)).valuation() == -N
+            True
+            sage: A([2], -N) * A([2], -1)
+            0
+            sage: f = A([2], -N).add_bigoh(1-N)
+            sage: (f * A([2], -1)).prec() == -N
+            True
         """
         cdef LaurentSeries right = <LaurentSeries>right_r
-        return type(self)(self._parent,
-                          self.__u * right.__u,
-                          self.__n + right.__n)
+        # Normalize the product before checking that its final shift
+        # fits in a C long. The intermediate sum need not fit.
+        cdef object n = self.__n
+        return type(self)(self._parent, self.__u * right.__u, n + right.__n)
 
     cpdef _rmul_(self, Element c):
         """
@@ -1198,14 +1237,25 @@ cdef class LaurentSeries(AlgebraElement):
             1 + x + 3*x^3 + O(x^6)
             sage: f/g
             x^8 + x^9 + 3*x^11 + O(x^14)
+
+        Division also checks the final shift::
+
+            sage: from ctypes import c_long, sizeof
+            sage: N = 2^(8 * sizeof(c_long) - 1)
+            sage: L.<t> = LaurentSeriesRing(QQ)
+            sage: L([1], -N) / t
+            Traceback (most recent call last):
+            ...
+            OverflowError: ...
+            sage: L.zero() / L([1], -N)
+            0
         """
         cdef LaurentSeries right = <LaurentSeries>right_r
         if right.__u.is_zero():
             raise ZeroDivisionError
+        cdef object n = self.__n
         try:
-            return type(self)(self._parent,
-                              self.__u / right.__u,
-                              self.__n - right.__n)
+            return type(self)(self._parent, self.__u / right.__u, n - right.__n)
         except TypeError as msg:
             # todo: this could also make something in the formal fraction field.
             raise ArithmeticError("division not defined")
