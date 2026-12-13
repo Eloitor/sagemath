@@ -429,6 +429,29 @@ cdef class LaurentSeries(AlgebraElement):
             sage: g = 2*x^(-1) + 3 + 5*x
             sage: g.V(-1)
             5*x^-1 + 3 + 2*x
+            sage: R.zero().V(-1)
+            0
+
+        A coefficient indistinguishable from zero can still carry
+        information about its precision::
+
+            sage: K = Qp(3, 10)
+            sage: L.<t> = LaurentSeriesRing(K)
+            sage: f = L([1, K(0, 2), 1], -1)
+            sage: f.V(-1)[0]
+            O(3^2)
+            sage: f.V(-2) == L([1, 0, 9, 0, 1], -2)
+            True
+
+        A trailing uncertainty would become a leading coefficient
+        and be lost during normalization::
+
+            sage: L([1, K(0, 2)]).V(-1)
+            Traceback (most recent call last):
+            ...
+            PrecisionError: cannot determine the lowest exponent after substitution
+            sage: L([1, K.zero()]).V(-1) == 1
+            True
         """
         if n == 0:
             raise ValueError('n must be nonzero')
@@ -437,17 +460,25 @@ cdef class LaurentSeries(AlgebraElement):
             if not self.prec() is infinity:
                 raise ValueError('For finite precision only positive arguments allowed')
 
-            exponents = [e * n for e in self.exponents()]
-            u = min(exponents)
-            exponents = [e - u for e in exponents]
-            coefficients = self.coefficients()
+            # Reverse all stored coefficients, including inexact zeros.
+            # Coefficient i moves from exponent s+i to n*(s+i).
+            coefficients = self.__u.list()
             zero = self.base_ring().zero()
-            w = [zero] * (max(exponents) + 1)
-            for i in range(len(exponents)):
-                e = exponents[i]
-                c = coefficients[i]
-                w[e] = c
-            l = LaurentSeries(self._parent, w, u)
+            last = len(coefficients) - 1
+            while last >= 0 and coefficients[last] == zero:
+                # A less precise zero would disappear on normalization.
+                c = coefficients[last]
+                if (hasattr(c, 'precision_absolute')
+                        and c.precision_absolute() != zero.precision_absolute()):
+                    from sage.rings.padics.precision_error import PrecisionError
+                    raise PrecisionError("cannot determine the lowest exponent after substitution")
+                last -= 1
+            if last < 0:
+                return self._parent.zero()
+            w = [zero] * (1 - n * last)
+            w[::n] = coefficients[:last + 1]
+            shift = int(self.__n)
+            l = LaurentSeries(self._parent, w, n * (shift + last))
         else:
             __u = self.__u.V(n)
             __n = <long>self.__n * n
@@ -2112,6 +2143,26 @@ cdef class LaurentSeries(AlgebraElement):
             ...
             ValueError: Can only substitute elements of positive valuation
 
+        Keep evaluation at Python integers exact even when the
+        Laurent series has a pole at zero::
+
+            sage: L.<t> = LaurentSeriesRing(QQ)
+            sage: (t^-1)(int(3))
+            1/3
+            sage: (t^-4)(int(10^100)) == 1/10^400
+            True
+            sage: (t^-1)(int(10^400)) == 1/10^400
+            True
+
+        Divide in the target even when it does not admit a canonical
+        map from the rationals::
+
+            sage: K.<s> = LaurentSeriesRing(GF(7))
+            sage: (s^-1)(3)
+            5
+            sage: (s^-4)(int(10^100))
+            2
+
         Test for :issue:`23928`::
 
             sage: R.<x> = LaurentSeriesRing(QQ, implementation='pari')                  # needs sage.libs.pari
@@ -2147,6 +2198,14 @@ cdef class LaurentSeries(AlgebraElement):
 
         if isinstance(x[0], tuple):
             x = x[0]
+
+        if self.__n < 0:
+            from sage.rings.integer import Integer
+            if type(x[0]) in (int, Integer):
+                # Divide in the target instead of forming a float
+                # or rational before multiplying by the coefficient.
+                a = Integer(x[0])
+                return self.__u(a, *x[1:]) / a**(-Integer(self.__n))
 
         return self.__u(*x)*(x[0]**self.__n)
 
