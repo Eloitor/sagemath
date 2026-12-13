@@ -18,6 +18,11 @@ AUTHORS:
 from sage.misc.binary_tree cimport BinaryTree
 
 
+cdef inline bint _keep_coefficient(object c) except -1:
+    # Only skip a p-adic zero if it is exact.
+    return bool(c) or (hasattr(type(c), '_is_inexact_zero') and c._is_inexact_zero())
+
+
 cdef class CompiledPolynomialFunction:
     """
     Build a reasonably optimized directed acyclic graph representation
@@ -155,13 +160,13 @@ cdef class CompiledPolynomialFunction:
         d -= 1
         while d > 0:
             gap_width += 1
-            if self._coeffs[d]:
+            if _keep_coefficient(self._coeffs[d]):
                 s = abc_pd(s, self._get_gap(gaps, gap_width), d)
                 gap_width = 0
             d-=1
 
         gap_width += 1
-        if self._coeffs[0]:
+        if _keep_coefficient(self._coeffs[0]):
             s = abc_pd(s, self._get_gap(gaps, gap_width), 0)
         else:
             s = mul_pd(s, self._get_gap(gaps, gap_width))

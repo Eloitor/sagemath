@@ -1141,6 +1141,27 @@ cdef class FractionFieldElement(FieldElement):
             sage: S.<y> = L[]
             sage: y(K(1,1)/x)
             (1 + O(2))/((1 + O(2))*x)
+
+        A leading term of finite precision can increase the denominator
+        exponent even when it does not affect the apparent degree::
+
+            sage: # needs sage.rings.padics
+            sage: K = Qp(3, 8)
+            sage: R.<x> = K[]
+            sage: f = R([1, 1, K(0, 4)])
+            sage: g = f(1/x)
+            sage: g.denominator().degree(), g.numerator()[0]
+            (2, O(3^4))
+            sage: g(2) == K(3/2) and g(2).precision_absolute() == 4
+            True
+            sage: f(K(1, 2)/x)(2).precision_absolute()
+            2
+            sage: f(1/(x + 1))(1) == K(3/2)
+            True
+            sage: L.<w> = K.extension(x^2 - 3)
+            sage: S.<s> = L[]
+            sage: S([1, 1, L(0, 4)])(1/s).numerator()[0]
+            O(w^4)
         """
         if self.numerator().is_one():
             denominator = self.denominator()
@@ -1153,6 +1174,36 @@ cdef class FractionFieldElement(FieldElement):
                 # polynomial code should take care of this (and also of correct
                 # handling of an inexact 1 in this case.)
                 raise NotImplementedError
+
+            if hasattr(pol, 'prec_degree'):
+                # The reverse and the denominator must use the same
+                # degree. Evaluate homogeneously in the underlying ring
+                # so fraction addition cannot discard inexact zeros.
+                from sage.rings.infinity import infinity
+                R = self.parent().ring()
+                if not R.has_coerce_map_from(pol.base_ring()):
+                    raise NotImplementedError
+                coeffs = pol.list(copy=False)
+                d = len(coeffs) - 1
+                while d >= 0 and coeffs[d].is_zero() and coeffs[d].precision_absolute() is infinity:
+                    d -= 1
+                if d < 0:
+                    return self.parent().zero()
+                numerator = self.numerator()
+                if (hasattr(denominator, 'prec_degree') and denominator.is_gen()
+                        and numerator.prec_degree() == 0
+                        and R.base_ring().has_coerce_map_from(pol.base_ring())):
+                    # For u/x with scalar u, construct the numerator in
+                    # one pass, including the precision of the inexact 1.
+                    u = numerator[0]
+                    values = [coeffs[i] * u**i for i in range(d, -1, -1)]
+                    return self.parent()(R(values), denominator**d)
+                value = R(coeffs[0])
+                power = R.one()
+                for i in range(1, d + 1):
+                    power *= numerator
+                    value = value * denominator + R(coeffs[i]) * power
+                return self.parent()(value, denominator**d)
 
             if not self.parent().is_exact():
                 # Account for precision information that inexact elements might
