@@ -10,6 +10,8 @@
 #                  https://www.gnu.org/licenses/
 # ****************************************************************************
 
+from operator import index
+
 import sage.rings.polynomial.polynomial_element_generic
 from sage.rings.polynomial.polynomial_element import Polynomial
 from sage.rings.polynomial.padics.polynomial_padic import Polynomial_padic
@@ -726,6 +728,41 @@ class Polynomial_padic_capped_relative_dense(Polynomial_generic_cdv, Polynomial_
                 else:
                     zero = self._base_ring()(0)
                     self._list.extend([zero] * (n - len(self._list)) + [value])
+
+    def shift(self, n):
+        r"""
+        Multiply by the variable to the power ``n``, dropping terms
+        of negative degree and preserving coefficient precision.
+
+        EXAMPLES::
+
+            sage: K = Qp(3, 10)
+            sage: R.<t> = K[]
+            sage: z = K.zero().add_bigoh(3)
+            sage: (R(z) << 1).list()
+            [0, O(3^3)]
+            sage: f = R([1, z])
+            sage: (f >> 1).list()
+            [O(3^3)]
+            sage: ((f << 2) >> 2).list()
+            [1 + O(3^10), O(3^3)]
+            sage: (f >> 2).is_zero()
+            True
+            sage: P.<x> = Zp(3, 10)[]
+            sage: (P([0, z]) >> 1).list()
+            [O(3^3)]
+        """
+        n = index(n)
+        if not n or self._valbase is infinity:
+            return self
+        # A polynomial of apparent degree -1 can still store coefficients.
+        # Avoid populating the original cache, which can omit exact padding.
+        coeffs = self._list if self._list is not None else copy.copy(self).list(copy=False)
+        if n > 0:
+            coeffs = [self.base_ring().zero()] * n + coeffs
+        else:
+            coeffs = coeffs[-n:]
+        return self.parent()(coeffs, check=False)
 
     def __pari__(self, variable=None):
         """
