@@ -232,7 +232,7 @@ class RelativeFromAbsolute(NumberFieldStructure):
     - ``other`` -- the (absolute) number field from which this field has been
       created
 
-    - ``gen`` -- the generator of the intermediate field
+    - ``gen`` -- the image of the absolute generator of the intermediate field
 
     TESTS::
 
@@ -287,10 +287,16 @@ class RelativeFromAbsolute(NumberFieldStructure):
         # the isomorphism from left to right is easy since the generators of
         # other and field are the same
         other_to_field = other.hom([field.gen(0)], field, check=True)
-        assert other_to_field(gen) == field(field.base_field().gen())
 
         # to go from right to left, we first define a map from Q(gen) to other
-        base_map = field.base_field().hom([gen], other)
+        base = field.base_field()
+        if base.is_absolute():
+            assert other_to_field(gen) == field(base.gen())
+            base_map = base.hom([gen], other)
+        else:
+            A = base.absolute_field('a')
+            assert other_to_field(gen) == field(A.structure()[0](A.gen()))
+            base_map = base.Hom(other)(A.hom([gen], other))
         # and extend it to a map from field
         field_to_other = field.Hom(other)([other.gen()], base_map=base_map, check=True)
 
