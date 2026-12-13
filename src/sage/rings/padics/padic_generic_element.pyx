@@ -1035,6 +1035,14 @@ cdef class pAdicGenericElement(LocalGenericElement):
             sage: z._relative_ramified_matrix(K)
             [O(2^2)   O(2)]
             [O(2^2) O(2^2)]
+
+        Shifting in the extension would lose the leading digit
+        of the norm at a short absolute cap::
+
+            sage: A.<b> = ZqCA(4, 9)
+            sage: T.<r> = A.extension(polygen(A)^3 - 2, prec=3)
+            sage: (r^2).norm()
+            2^2 + O(2^3)
         """
         parent = self.parent()
         if (base is not parent.base_ring()
@@ -1045,6 +1053,19 @@ cdef class pAdicGenericElement(LocalGenericElement):
         # Row i is self times the i-th power of the uniformizer.
         # Missing coordinates still carry precision information.
         from sage.matrix.constructor import matrix
+        if parent.is_capped_absolute():
+            # A shift in the extension can hit the absolute cap even
+            # when the base can store the product. Multiply by the
+            # uniformizer in coordinates using the monic relation.
+            e = parent.relative_degree()
+            modulus = parent.defining_polynomial()
+            rows = [self._polynomial_list(pad=True)]
+            for i in range(1, e):
+                row = rows[-1]
+                last = row[-1]
+                rows.append([-last * modulus[0]] +
+                            [row[j - 1] - last * modulus[j] for j in range(1, e)])
+            return matrix(base, rows)
         return matrix(base, [(self << i)._polynomial_list(pad=True)
                              for i in range(parent.relative_degree())])
 
