@@ -13064,6 +13064,24 @@ cdef class Polynomial_generic_dense_inexact(Polynomial_generic_dense):
         return len(self._coeffs) - 1
 
 
+cdef class Polynomial_dense_capped_absolute(Polynomial_generic_dense_inexact):
+    """
+    Dense polynomials over an integral ring with an absolute precision cap.
+    """
+    cdef int _normalize(self) except -1:
+        # A missing entry represents the base zero at the cap. A zero
+        # known to fewer digits must stay in the coefficient list.
+        cdef list x = self._coeffs
+        cap = self._parent._base.precision_cap()
+        while x and x[-1].is_zero() and x[-1].precision_absolute() == cap:
+            x.pop()
+
+    cpdef Polynomial _new_constant_poly(self, a, Parent P):
+        if a or a.precision_absolute() < P._base.precision_cap():
+            return self._new_c([a], P)
+        return self._new_c([], P)
+
+
 cdef class ConstantPolynomialSection(Map):
     """
     This class is used for conversion from a polynomial ring to its base ring.

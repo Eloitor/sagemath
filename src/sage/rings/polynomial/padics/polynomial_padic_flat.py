@@ -8,7 +8,9 @@
 #  the License, or (at your option) any later version.
 #                  https://www.gnu.org/licenses/
 # ****************************************************************************
-from sage.rings.polynomial.polynomial_element import Polynomial_generic_dense, Polynomial
+from sage.rings.polynomial.polynomial_element import (
+    Polynomial, Polynomial_generic_dense, Polynomial_dense_capped_absolute,
+)
 from sage.rings.polynomial.padics.polynomial_padic import Polynomial_padic
 from sage.rings.infinity import infinity
 from cypari2.gen import Gen as pari_gen
@@ -69,3 +71,22 @@ class Polynomial_padic_flat(Polynomial_generic_dense, Polynomial_padic):
             absprec = infinity
         m = min([a.precision_absolute() for a in x] + [absprec])
         Polynomial_generic_dense.__init__(self, parent, x, absprec=m)
+
+
+class Polynomial_padic_capped_absolute(Polynomial_dense_capped_absolute, Polynomial_padic_flat):
+    """
+    Store trailing zeros below the precision cap and retain them in products.
+
+    EXAMPLES::
+
+        sage: K = Zp(3, 10, type='capped-abs')
+        sage: R.<t> = K[]
+        sage: z = K.zero().add_bigoh(3)
+        sage: f = R([z, 1])
+        sage: f.truncate(1)[0], (f * (1+t))[1]
+        (O(3^3), 1 + O(3^3))
+        sage: f.multiplication_trunc(1+t, 8)[1]
+        1 + O(3^3)
+        sage: R([1, z]).prec_degree(), R([1, K.zero()]).prec_degree()
+        (1, 0)
+    """

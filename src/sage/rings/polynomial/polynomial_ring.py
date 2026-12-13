@@ -3153,9 +3153,9 @@ class PolynomialRing_dense_padic_ring_capped_absolute(PolynomialRing_dense_padic
         """
         if element_class is None:
             from sage.rings.polynomial.padics.polynomial_padic_flat import (
-                Polynomial_padic_flat,
+                Polynomial_padic_capped_absolute,
             )
-            element_class = Polynomial_padic_flat
+            element_class = Polynomial_padic_capped_absolute
         PolynomialRing_dense_padic_ring_generic.__init__(self, base_ring, name=name,
                                                          implementation=implementation,
                                                          element_class=element_class, category=category)
