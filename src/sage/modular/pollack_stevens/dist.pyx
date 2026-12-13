@@ -1117,6 +1117,21 @@ cdef class Dist_vector(Dist):
             sage: z._ord_p(), z.moment(0).precision_absolute()
             (2, 5)
 
+        In a relative extension, treating the uniformizer valuation
+        as a power of 7 would silently replace ``z`` by 7::
+
+            sage: B.<i> = Qq(7^2, 10, modulus=polygen(ZZ)^2+1)
+            sage: T = polygen(B)
+            sage: F.<z> = B.extension(T^2 + 7*T + 7*i)
+            sage: v = OverconvergentDistributions(0, 7, 3, base=F)([1]*3)
+            sage: y = (v*z).moment(0)
+            sage: y == z, y == 7
+            (True, False)
+            sage: (v*(1/z)).moment(0) == 1/z
+            True
+            sage: (v*F.zero().add_bigoh(3)).moment(0).precision_absolute()
+            3
+
         Stay in the coefficient ring and keep the remaining digits::
 
             sage: R.<t> = ZpCA(3, 8).extension(x^2 + 3*x + 3)
