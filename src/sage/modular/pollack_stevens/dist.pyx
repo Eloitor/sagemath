@@ -602,17 +602,28 @@ cdef class Dist(ModuleElement):
             sage: d = D([0,2,4,6,8,10,12])
             sage: d.specialize()
             (O(13^7), 2 + O(13^6), 4 + O(13^5), 6 + O(13^4), 8 + O(13^3))
+
+        The number of stored moments is independent of the overall
+        power of the prime. A denominator does not remove a moment,
+        and multiplication by the prime cannot supply a missing one::
+
+            sage: K = Qp(3, 14)
+            sage: D = OverconvergentDistributions(2, 3, 4, base=K)
+            sage: D([1]*3, ord=-1).specialize().moment(2) == K(1/3)
+            True
+            sage: D([1]*2, ord=1).specialize()
+            Traceback (most recent call last):
+            ...
+            ValueError: not enough moments
         """
         # self.normalize() # This method should not change self
         k = self.parent()._k
         if k < 0:
             raise ValueError("negative weight")
-        if self.precision_absolute() < k + 1:
+        if self.precision_relative() < k + 1:
             raise ValueError("not enough moments")
         V = self.parent().specialize(new_base_ring)
         new_base_ring = V.base_ring()
-        if self.precision_relative() == 0:
-            return V.zero()
         return V([new_base_ring.coerce(self.moment(j)) for j in range(k + 1)])
 
     def lift(self, p=None, M=None, new_base_ring=None):
