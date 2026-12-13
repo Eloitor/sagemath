@@ -1100,6 +1100,10 @@ cdef class PowerSeries(AlgebraElement):
             x + x^3
             sage: O(x^4)^(1/2)
             O(x^2)
+            sage: (x - x)^(2/3)
+            0
+            sage: (x - x)^(1/2) == x.parent().zero()
+            True
 
             sage: R.<x,t> = QQ[[]]
             sage: f = (1+x)^(1+t)
@@ -1134,6 +1138,10 @@ cdef class PowerSeries(AlgebraElement):
             return super().__pow__(right, dummy)
 
         if self.is_zero():
+            # An exact zero has no finite cutoff to round. Over an
+            # inexact base even a polynomial may store uncertain zeros.
+            if right > 0 and self.prec() is infinity and self.base_ring().is_exact():
+                return self
             return self.parent()(0).O((self.prec()*right).floor())
 
         d = right.denominator()
