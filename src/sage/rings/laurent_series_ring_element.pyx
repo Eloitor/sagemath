@@ -2070,6 +2070,26 @@ cdef class LaurentSeries(AlgebraElement):
             ...
             ValueError: Can only substitute elements of positive valuation
 
+        Keep evaluation at Python integers exact even when the
+        Laurent series has a pole at zero::
+
+            sage: L.<t> = LaurentSeriesRing(QQ)
+            sage: (t^-1)(int(3))
+            1/3
+            sage: (t^-4)(int(10^100)) == 1/10^400
+            True
+            sage: (t^-1)(int(10^400)) == 1/10^400
+            True
+
+        Divide in the target even when it does not admit a canonical
+        map from the rationals::
+
+            sage: K.<s> = LaurentSeriesRing(GF(7))
+            sage: (s^-1)(3)
+            5
+            sage: (s^-4)(int(10^100))
+            2
+
         Test for :issue:`23928`::
 
             sage: R.<x> = LaurentSeriesRing(QQ, implementation='pari')                  # needs sage.libs.pari
@@ -2105,6 +2125,14 @@ cdef class LaurentSeries(AlgebraElement):
 
         if isinstance(x[0], tuple):
             x = x[0]
+
+        if self.__n < 0:
+            from sage.rings.integer import Integer
+            if type(x[0]) in (int, Integer):
+                # Divide in the target instead of forming a float
+                # or rational before multiplying by the coefficient.
+                a = Integer(x[0])
+                return self.__u(a, *x[1:]) / a**(-Integer(self.__n))
 
         return self.__u(*x)*(x[0]**self.__n)
 
