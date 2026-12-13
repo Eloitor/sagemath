@@ -94,6 +94,31 @@ cdef inline bint _has_no_terms(LaurentSeries f) except -1:
     return True
 
 
+cdef inline object _normalization_shift(PowerSeries f):
+    """Count removable zeros before the first visible coefficient."""
+    v = f.valuation()
+    # Sparse polynomials have already omitted zero entries. Do not
+    # walk a gap of length v to find them.
+    if not v or v is infinity or f.base_ring().is_exact() or f.parent().is_sparse():
+        return v
+    # In a capped absolute ring even zero has finite precision.
+    # Only remove padding with the same precision as that zero.
+    zero = f.base_ring().zero()
+    if hasattr(zero, 'precision_absolute'):
+        limit = zero.precision_absolute()
+        for i in range(v):
+            if f[i].precision_absolute() != limit:
+                return i
+    return v
+
+
+cdef inline void _require_known_order(LaurentSeries f) except *:
+    """Do not factor out a power of t across an uncertain coefficient."""
+    if not f.base_ring().is_exact() and f and f.__u.valuation():
+        from sage.rings.padics.precision_error import PrecisionError
+        raise PrecisionError("cannot determine the lowest Laurent exponent")
+
+
 cdef class LaurentSeries(AlgebraElement):
     r"""
     A Laurent Series.
@@ -136,17 +161,44 @@ cdef class LaurentSeries(AlgebraElement):
             Laurent Series Ring in s over Finite Field of size 5
             sage: parent(S(t)[1])
             Finite Field of size 5
+
+        A zero approximation before the first visible coefficient
+        may contribute a residue. The valuation still reports the
+        first coefficient distinguishable from zero::
+
+            sage: # needs sage.rings.padics
+            sage: K = Qp(3, 10)
+            sage: L.<t> = LaurentSeriesRing(K)
+            sage: f = L([0, K(0, 3), 1], -2)
+            sage: f.residue(), f.valuation(), f.exponents()
+            (O(3^3), 0, [0])
+            sage: f.residue() == 27
+            True
+            sage: f == 1 and hash(f) == hash(L.one())
+            True
+            sage: (f << 2)[1]
+            O(3^3)
+            sage: (L([1, 1], -1) - L([K(1, 3)], -1)).residue()
+            O(3^3)
+            sage: f.nth_root(1).residue()
+            O(3^3)
+            sage: f.inverse()
+            Traceback (most recent call last):
+            ...
+            PrecisionError: cannot determine the lowest Laurent exponent
         """
         AlgebraElement.__init__(self, parent)
 
+        if isinstance(f, LaurentPolynomial_univariate):
+            # Evaluation can itself give a Laurent series. Extract its
+            # stored power series before normalizing the coefficients.
+            f = f(parent.gen())
         if isinstance(f, LaurentSeries):
             n += (<LaurentSeries>f).__n
             if (<LaurentSeries>f).__u._parent is parent._power_series_ring:
                 f = (<LaurentSeries>f).__u
             else:
                 f = parent._power_series_ring((<LaurentSeries>f).__u)
-        elif isinstance(f, LaurentPolynomial_univariate):
-            f = f(parent.gen())
         elif isinstance(f, dict):
             # Sanitize input to make sure all exponents are nonnegative,
             # adjusting n to match.
@@ -172,7 +224,7 @@ cdef class LaurentSeries(AlgebraElement):
                 self.__n = n
                 self.__u = parent._power_series_ring(f)
         else:
-            val = f.valuation()
+            val = _normalization_shift(f)
             if val is infinity:
                 self.__n = 0
                 self.__u = parent._power_series_ring(f)
@@ -239,6 +291,10 @@ cdef class LaurentSeries(AlgebraElement):
         ALGORITHM: A Laurent series is a unit if and only if its "unit
         part" is a unit.
         """
+        if not self.base_ring().is_exact() and self and self.__u.valuation():
+            if self.base_ring().is_field():
+                return True
+            _require_known_order(self)
         return self.__u.is_unit()
 
     def is_zero(self):
@@ -333,17 +389,16 @@ cdef class LaurentSeries(AlgebraElement):
 
     cdef _normalize(self):
         r"""
-        A Laurent series is a pair (u(t), n), where either u=0 (to some
-        precision) or u is a unit. This pair corresponds to
-        `t^n\cdot u(t)`.
+        Write the series as `t^n u(t)`. The first stored coefficient
+        of `u` may be indistinguishable from zero at finite precision.
         """
         if self.is_zero():
             return
-        v = self.__u.valuation()
+        v = _normalization_shift(self.__u)
         if v == 0:
             return
         self.__n += v
-        self.__u = self.__u.valuation_zero_part()
+        self.__u = self.__u >> v
 
     def _repr_(self):
         """
@@ -570,6 +625,11 @@ cdef class LaurentSeries(AlgebraElement):
             sage: hash(f)  # random
             -3700306575898560102
         """
+        # Hash the same visible representative as before normalization.
+        if not self.base_ring().is_exact() and self:
+            v = self.__u.valuation()
+            if v:
+                return hash(self.__u >> v) ^ (self.__n + v)
         return hash(self.__u) ^ self.__n
 
     def __getitem__(self, i):
@@ -622,8 +682,8 @@ cdef class LaurentSeries(AlgebraElement):
 
     def __iter__(self):
         """
-        Iterate through the coefficients from the first nonzero one to the
-        last nonzero one.
+        Iterate through the stored coefficients, including any leading
+        zero approximations.
 
         EXAMPLES::
 
@@ -642,7 +702,10 @@ cdef class LaurentSeries(AlgebraElement):
 
     def list(self):
         """
-        Return ``self`` as a ``list``.
+        Return the stored coefficients of ``self`` as a list.
+
+        With inexact coefficients the list may begin with zero
+        approximations before the first visible nonzero term.
 
         .. SEEALSO::
 
@@ -712,8 +775,7 @@ cdef class LaurentSeries(AlgebraElement):
             [-2, 1, 2, 3]
         """
         zero = self._parent.base_ring().zero()
-        v = self.valuation()
-        return [i+v for i, val in enumerate(self.list()) if val != zero]
+        return [i for i, c in enumerate(self.list(), self.__n) if c != zero]
 
     def laurent_polynomial(self):
         """
@@ -1087,11 +1149,14 @@ cdef class LaurentSeries(AlgebraElement):
 
         if right.denominator() == 1:
             right = right.numerator()
+            if right < 0:
+                _require_known_order(self)
             return type(self)(self._parent, self.__u**right, self.__n*right)
 
         if self.is_zero():
             return self._parent(0).O(self.prec()*right)
 
+        _require_known_order(self)
         d = right.denominator()
         n = right.numerator()
 
@@ -1258,6 +1323,7 @@ cdef class LaurentSeries(AlgebraElement):
             x^8 + x^9 + 3*x^11 + O(x^14)
         """
         cdef LaurentSeries right = <LaurentSeries>right_r
+        _require_known_order(right)
         if right.__u.is_zero():
             raise ZeroDivisionError
         try:
@@ -1457,12 +1523,13 @@ cdef class LaurentSeries(AlgebraElement):
             sage: g.valuation_zero_part()
             1 - x^8 + x^9 - x^11 + O(x^15)
         """
+        _require_known_order(self)
         return self.__u
 
     def valuation(self):
         r"""
         Return the valuation of ``self``, that is, the minimal `n`
-        such that the coefficient of `x^n` is nonzero (by convention
+        such that the coefficient of `x^n` is distinguishable from zero (by convention
         this is `\infty` if ``self`` is zero).
 
         EXAMPLES::
@@ -1494,6 +1561,8 @@ cdef class LaurentSeries(AlgebraElement):
         """
         if self.is_zero():
             return infinity
+        if not self.base_ring().is_exact():
+            return self.__n + self.__u.valuation()
         return self.__n
 
     def variable(self):
@@ -1715,6 +1784,7 @@ cdef class LaurentSeries(AlgebraElement):
             ...
             ValueError: Series must have valuation one for reversion.
         """
+        _require_known_order(self)
         val = self.valuation()
         if val != 1:
             raise ValueError("Series must have valuation one for reversion.")
@@ -1797,6 +1867,7 @@ cdef class LaurentSeries(AlgebraElement):
             return True
 
         # Case 2: Valuation must be even
+        _require_known_order(self)
         v = self.valuation()
         if v % 2:
             if root:
@@ -2016,6 +2087,8 @@ cdef class LaurentSeries(AlgebraElement):
             sage: (j(q^2) - 1728).nth_root(2)
             q^-1 - 492*q - 22590*q^3 - ... + O(q^19)
         """
+        if n == 1:
+            return self if prec is None else self.add_bigoh(prec)
         if prec is None:
             prec = self.prec()
             if prec is infinity:
@@ -2026,6 +2099,7 @@ cdef class LaurentSeries(AlgebraElement):
         if n <= 0:
             raise ValueError('n must be positive')
 
+        _require_known_order(self)
         i = self.valuation()
         if i % n:
             raise ValueError('valuation must be divisible by n')
