@@ -4078,6 +4078,14 @@ class QuaternionFractionalIdeal_rational(QuaternionFractionalIdeal):
             (1, 0, 2, 2, 6, 4, 8, 6, 10, 10)
             sage: I.theta_series_vector(5)
             (1, 0, 2, 2, 6)
+
+        TESTS::
+
+            sage: I = QuaternionAlgebra(2).maximal_order().unit_ideal()
+            sage: v = I.theta_series_vector(5)
+            sage: v[1] = 0
+            sage: I.is_principal()
+            True
         """
         B = Integer(B)
         try:
@@ -4089,7 +4097,7 @@ class QuaternionFractionalIdeal_rational(QuaternionFractionalIdeal):
         Q = self.quadratic_form()
         v = V(Q.representation_number_list(B))
         self.__theta_series_vector = v
-        return v
+        return v[:]
 
     @cached_method
     def quadratic_form(self):
