@@ -941,6 +941,14 @@ class HeckeModule_free_module(HeckeModule_generic):
              Modular Symbols subspace of dimension 4 of Modular Symbols space of dimension 154 for Gamma_0(1000) of weight 2 with sign 1 over Rational Field,
              Modular Symbols subspace of dimension 4 of Modular Symbols space of dimension 154 for Gamma_0(1000) of weight 2 with sign 1 over Rational Field,
              Modular Symbols subspace of dimension 4 of Modular Symbols space of dimension 154 for Gamma_0(1000) of weight 2 with sign 1 over Rational Field]
+
+        Regression test::
+
+            sage: M = ModularSymbols(14, 2, sign=1)
+            sage: [A.dimension() for A in M.decomposition(bound=2, anemic=True)]
+            [4]
+            sage: [A.dimension() for A in M.decomposition(bound=3, anemic=True)]
+            [1, 3]
         """
         if not isinstance(anemic, bool):
             raise TypeError("anemic must be of type bool.")
@@ -970,8 +978,10 @@ class HeckeModule_free_module(HeckeModule_generic):
         while U and p <= bound:
             verbose(mesg="p=%s" % p, t=time)
             if anemic:
-                while GCD(p, self.level()) != 1:
+                while p <= bound and GCD(p, self.level()) != 1:
                     p = next_prime(p)
+                if p > bound:
+                    break
             verbose("Decomposition using p=%s" % p)
             t = T.hecke_operator(p).matrix()
             Uprime = []
