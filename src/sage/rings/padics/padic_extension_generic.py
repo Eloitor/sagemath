@@ -564,7 +564,8 @@ class pAdicExtensionGeneric(pAdicGeneric):
                            range(self.modulus().degree())],
                       0)
 
-    @cached_method(key=(lambda self, base, basis, map: (base or self.base_ring(), map)))
+    # Only the default basis is supported. A custom basis may be unhashable.
+    @cached_method(key=lambda self, base, basis, map: (base or self.base_ring(), basis is None, map))
     def free_module(self, base=None, basis=None, map=True):
         """
         Return a free module `V` over a specified base ring together with maps to and from `V`.
@@ -597,6 +598,10 @@ class pAdicExtensionGeneric(pAdicGeneric):
             sage: V, from_V, to_V = K.free_module()
             sage: W, from_W, to_W = L.free_module()
             sage: W0, from_W0, to_W0 = L.free_module(base=Qp(5))
+            sage: K.free_module(basis=[a, 1, a^2])
+            Traceback (most recent call last):
+            ...
+            NotImplementedError
             sage: to_V(a + O(5^7))
             (O(5^7), 1 + O(5^7), O(5^7))
             sage: to_W(a)
