@@ -186,8 +186,16 @@ class UnramifiedExtensionGeneric(pAdicExtensionGeneric):
 
             sage: R.<a> = Zq(125); R.is_galois()                                        # needs sage.libs.ntl
             True
+
+        The explicit base gives the same answer::
+
+            sage: K.<a> = Qq(9)
+            sage: K.is_galois(K.base_ring())
+            True
+            sage: K.is_galois(K)
+            True
         """
-        if K is None or K is self:
+        if K is None or K is self or K is self.base_ring():
             return True
         raise NotImplementedError
 
