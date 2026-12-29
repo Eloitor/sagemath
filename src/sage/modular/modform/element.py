@@ -524,11 +524,23 @@ class ModularForm_abstract(ModuleElement):
             -2*zeta8^3 - 6*zeta8^2 + 3*zeta8 + 9,
             12,
             2*zeta8^3 - 7*zeta8^2 + zeta8 + 14]
+
+        Keep trailing zeros and use the start of a descending slice::
+
+            sage: f = CuspForms(32, 2).gen(0)
+            sage: f[:4]
+            [0, 1, 0, 0]
+            sage: f[5:0:-1]
+            [-2, 0, 0, 0, 1]
         """
         if isinstance(n, slice):
-            if n.stop is None:
-                return self.q_expansion().list()[n]
-            return self.q_expansion(n.stop + 1).list()[n]
+            reverse = n.step is not None and n.step < 0
+            bound = n.start if reverse else n.stop
+            if bound is None or bound < 0:
+                prec = self.parent().prec()
+            else:
+                prec = bound + 1 if reverse else bound
+            return self.padded_list(prec)[n]
         return self.q_expansion(n + 1)[int(n)]
 
     def coefficient(self, n):
