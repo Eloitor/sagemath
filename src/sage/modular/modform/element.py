@@ -3581,6 +3581,8 @@ class GradedModularFormElement(ModuleElement):
             sage: F.coefficients(10)
             [-264, -14472, -116256, -515208, -1545264, -3997728, -8388672, -16907400, -29701992, -51719472]
             sage: assert _ == F.coefficients(range(1, 11)) == list(F.qexp(11))[1:]
+            sage: M.one().coefficients(3)
+            [0, 0, 0]
 
         ::
 
@@ -3589,7 +3591,7 @@ class GradedModularFormElement(ModuleElement):
             [22812, 36552, 57680, 85686, 126744, 177408, 249246, 332172, 448926, 575736]
         """
         if isinstance(X, (int, Integer)):
-            return list(self.q_expansion(X + 1))[1:X + 1]
+            return self.q_expansion(X + 1).padded_list(X + 1)[1:]
         prec = max(X)
         v = self.q_expansion(prec + 1)
         return [v[x] for x in X]
