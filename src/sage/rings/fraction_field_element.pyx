@@ -312,10 +312,50 @@ cdef class FractionFieldElement(FieldElement):
             Traceback (most recent call last):
             ...
             ValueError: not a 2nd power
+
+        The factor 2 cancels from the fraction, leaving the square of t/(t+1)::
+
+            sage: K = Qp(3, 5)
+            sage: R.<t> = K[]
+            sage: F = R.fraction_field()
+            sage: f = F(2*t^2, 2*(t+1)^2)
+            sage: f.nth_root(2)^2 == f
+            True
+
+        Both negative signs cancel::
+
+            sage: R.<t> = ZZ[]
+            sage: F = R.fraction_field()
+            sage: f = F(-t^2, -(t+1)^2)
+            sage: f.is_square(), f.nth_root(2)^2 == f
+            (True, True)
+
+        The numerator and denominator have odd orders three and one::
+
+            sage: K = Qp(3, 5)
+            sage: R.<t> = K[]
+            sage: F = R.fraction_field()
+            sage: f = F(t^3, t*(1+t)^2)
+            sage: f.nth_root(2)^2 == f
+            True
         """
         a = self.numerator()
         b = self.denominator()
-        return a.nth_root(n) / b.nth_root(n)
+        try:
+            return a.nth_root(n) / b.nth_root(n)
+        except ValueError:
+            if n != 2 or b.is_one():
+                raise
+            # A common unit, or a factor left uncancelled over an inexact
+            # ring, may keep a and b from being squares individually.
+            # As in is_square(), use a/b = (a*b)/b^2.
+            try:
+                root = (a * b).nth_root(2)
+            except ValueError:
+                pass
+            else:
+                return self._parent(root, b)
+            raise
 
     def __hash__(self):
         """
