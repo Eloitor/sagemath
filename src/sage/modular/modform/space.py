@@ -1791,6 +1791,14 @@ class ModularFormsSpace(hecke.HeckeModule_generic):
             Traceback (most recent call last):
             ...
             ArithmeticError: vector is not in free module
+
+        TESTS::
+
+            sage: M = ModularForms(1, 12)
+            sage: q = PowerSeriesRing(QQ, 'q').gen()
+            sage: f = q - 24*q^2 + O(q^3)
+            sage: M.find_in_space(2*f, forms=[f])
+            [2]
         """
         if forms is None or (forms == []):
             B = self._q_expansion_module()
@@ -1800,7 +1808,12 @@ class ModularFormsSpace(hecke.HeckeModule_generic):
             if not isinstance(forms, (list, tuple)):
                 raise TypeError("forms must be a list or tuple")
             if prec is None:
-                n = forms[0].parent().prec()
+                if isinstance(forms[0], PowerSeries):
+                    n = forms[0].prec()
+                    if n == PlusInfinity():
+                        n = self.prec()
+                else:
+                    n = forms[0].parent().prec()
             else:
                 n = prec
             V = self.base_ring()**n
