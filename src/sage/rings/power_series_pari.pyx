@@ -80,6 +80,17 @@ from sage.structure.parent cimport Parent
 from sage.rings.infinity import infinity
 
 
+cdef pari_gen _series_at_precision(pari_gen g, v, prec):
+    """Expand at absolute precision prec, even below the first term."""
+    if not g:
+        return g.Ser(v, prec)
+    relative = prec - g.valuation(v)
+    if relative < 0:
+        # A negative length asks PARI to use its default series length.
+        return pari(0).Ser(v, prec)
+    return g.Ser(v, relative)
+
+
 cdef PowerSeries_pari construct_from_pari(parent, pari_gen g):
     r"""
     Fast construction of power series from PARI objects of suitable
@@ -103,7 +114,7 @@ cdef PowerSeries_pari construct_from_pari(parent, pari_gen g):
         prec = lg(g.g) - 2 + valp(g.g)
     elif t == t_RFRAC and pari.denominator(g) != 1:
         prec = parent.default_prec()
-        g = g.Ser(v, prec - g.valuation(v))
+        g = _series_at_precision(g, v, prec)
     else:
         prec = infinity
     cdef PowerSeries_pari x = PowerSeries_pari.__new__(PowerSeries_pari)
@@ -139,6 +150,20 @@ cdef class PowerSeries_pari(PowerSeries):
             sage: TestSuite(q).run()
             sage: f = q - q^3 + O(q^10)
             sage: TestSuite(f).run()
+
+        A series known only modulo x cannot distinguish x² from zero::
+
+            sage: A.<x> = PowerSeriesRing(QQ, implementation='pari')
+            sage: f = A([0, 0, 1], prec=1)
+            sage: f == 0, f.valuation(), f.prec()
+            (True, 1, 1)
+
+        The expansion of x⁶/(1+x) modulo x² contains no nonzero coefficient::
+
+            sage: A.<x> = PowerSeriesRing(QQ, implementation='pari')
+            sage: f = A(pari('x^6/(1+x)'), prec=2)
+            sage: f.valuation(), f.prec(), pari(f).serprec('x')
+            (2, 2, 2)
         """
         cdef Parent f_parent
         cdef pari_gen g
@@ -182,7 +207,7 @@ cdef class PowerSeries_pari(PowerSeries):
                 if prec is infinity:
                     prec = parent.default_prec()
                 g = P.fraction_field()(g).__pari__()
-                g = g.Ser(v, prec - g.valuation(v))
+                g = _series_at_precision(g, v, prec)
             elif t == t_VEC:
                 g = P(g.Polrev(v)).__pari__()
             else:
@@ -195,10 +220,7 @@ cdef class PowerSeries_pari(PowerSeries):
         if prec is infinity:
             self.g = g
         else:
-            if not g:
-                self.g = g.Ser(v, prec)
-            else:
-                self.g = g.Ser(v, prec - g.valuation(v))
+            self.g = _series_at_precision(g, v, prec)
 
         PowerSeries.__init__(self, parent, prec)
 
