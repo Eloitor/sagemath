@@ -1330,14 +1330,25 @@ def Qq(q, prec=None, type='capped-rel', modulus=None, names=None,
         sage: K1 = F.extension(x^2-13,names = 'g')
         sage: K0 is K1
         True
+
+    The sign of a prime power matters::
+
+        sage: Qq(-9, names='a')
+        Traceback (most recent call last):
+        ...
+        ValueError: q must be a prime power
+        sage: Zq(-9, names='a', modulus=polygen(ZZ)^2 + 1)
+        Traceback (most recent call last):
+        ...
+        ValueError: q must be a prime power
     """
     if isinstance(q, Element):
         F = Integer(q).factor()
-        if len(F) != 1:
+        if len(F) != 1 or F.unit() != 1:
             raise ValueError("q must be a prime power")
         q = F
     if isinstance(q, Factorization):
-        if len(q) != 1:
+        if len(q) != 1 or q.unit() != 1:
             raise ValueError("q must be a factorization of a prime power")
         q = list(q)
     if not isinstance(q, (list, tuple)):
@@ -2570,6 +2581,8 @@ def Zq(q, prec=None, type='capped-rel', modulus=None, names=None,
     """
     if check:
         if isinstance(q, (Factorization, list, tuple)):
+            if isinstance(q, Factorization) and q.unit() != 1:
+                raise ValueError("q must be a prime power")
             if not isinstance(q, Factorization) and len(q) == 2:
                 F = [(Integer(q[0]), Integer(q[1]))]
             else:
@@ -2584,7 +2597,7 @@ def Zq(q, prec=None, type='capped-rel', modulus=None, names=None,
         else:
             q = Integer(q)
             F = q.factor()
-            if len(F) != 1:
+            if len(F) != 1 or F.unit() != 1:
                 raise ValueError("q must be a prime power")
         if prec is not None and not isinstance(prec, Integer):
             prec = Integer(prec)
