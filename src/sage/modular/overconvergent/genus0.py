@@ -1755,12 +1755,18 @@ class OverconvergentModularFormElement(ModuleElement):
             0
             sage: (3^18 * (M.2)).valuation()
             18
+
+        TESTS::
+
+            sage: M = OverconvergentModularForms(3, 0, 1/2)
+            sage: (M.gen(1) - M.gen(1)).valuation()
+            +Infinity
         """
         if isinstance(self.parent().base_ring(), sage.rings.abc.pAdicField):
             v = lambda u: u.normalized_valuation()
         else:
             v = lambda u: u.valuation(self.parent().prime())
-        return min([v(x) for x in self.gexp().list()])
+        return min((v(x) for x in self.gexp().list()), default=Infinity)
 
     def governing_term(self, r):
         r"""
