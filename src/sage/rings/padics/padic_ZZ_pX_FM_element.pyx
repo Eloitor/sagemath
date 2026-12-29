@@ -917,8 +917,7 @@ cdef class pAdicZZpXFMElement(pAdicZZpXElement):
         r"""
         Return a new element truncated modulo `\pi^{\text{absprec}}`.
 
-        This is only implemented for unramified extension at
-        this point.
+        The cutoff is measured in powers of the uniformizer.
 
         INPUT:
 
@@ -932,11 +931,29 @@ cdef class pAdicZZpXFMElement(pAdicZZpXElement):
             sage: a = R(1 + 7 + 7^2)
             sage: a.add_bigoh(1)
             1
+
+        The ramified cap is larger than the base precision::
+
+            sage: A.<t> = ZpFM(3, 8).extension(polygen(ZZ)^2 - 3)
+            sage: z = 1 + t^8
+            sage: z.add_bigoh(8) == 1
+            True
+            sage: z.add_bigoh(9) == z
+            True
+            sage: z.add_bigoh(0) == 0
+            True
+            sage: z.add_bigoh(oo) == z
+            True
+            sage: B.<s> = ZpFM(3, 8).extension(polygen(ZZ)^2 + 3*polygen(ZZ) + 3)
+            sage: (1 + s^3).add_bigoh(3) == 1
+            True
         """
+        if absprec >= self.prime_pow.ram_prec_cap:
+            return self
         if not isinstance(absprec, Integer):
             absprec = Integer(absprec)
-        if mpz_cmp_ui((<Integer>absprec).value, self.prime_pow.prec_cap) >= 0:
-            return self
+        if absprec == 0:
+            return self.parent().zero()
 
         cdef pAdicZZpXFMElement ans = self._new_c()
         cdef ZZ_pX_c tmp
@@ -954,8 +971,11 @@ cdef class pAdicZZpXFMElement(pAdicZZpXElement):
             c.restore_c()
             ZZ_pX_conv_modulus(tmp, self.value, c.x)
             ZZ_pX_conv_modulus(ans.value, tmp, (<ntl_ZZ_pContext_class>self.prime_pow.get_top_context()).x)
-        else:
+        elif absprec < 0:
             raise NotImplementedError
+        else:
+            # Remove the tail using the Eisenstein shifts.
+            return self - ((self >> absprec) << absprec)
         return ans
 
     def _integer_(self, Z=None):
