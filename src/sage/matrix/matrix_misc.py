@@ -260,6 +260,15 @@ def permanental_minor_polynomial(A, permanent_only=False, var='t', prec=None):
         to the key `6 = (110)_2` while `\eta_0 \eta_3` has key `9 = (1001)_2`.
         In particular all operations on monomials are implemented via bitwise
         operations on the keys.
+
+    TESTS:
+
+    A zero permanent belongs to the matrix base ring::
+
+        sage: A = matrix(GF(5), [[0, 0], [1, 1]])
+        sage: p = A.permanent(algorithm='ButeraPernici')
+        sage: p.is_zero() and p.parent() is GF(5)
+        True
     """
     if permanent_only:
         prec = None
@@ -302,7 +311,7 @@ def permanental_minor_polynomial(A, permanent_only=False, var='t', prec=None):
         p = prm_mul(p, p1, mask_free, prec)
 
     if not p:
-        return K.zero()
+        return K.base_ring().zero() if permanent_only else K.zero()
 
     if len(p) != 1 or 0 not in p:
         raise RuntimeError("Something is wrong! Certainly a problem in the"
