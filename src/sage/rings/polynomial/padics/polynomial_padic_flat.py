@@ -41,7 +41,9 @@ class Polynomial_padic_flat(Polynomial_generic_dense, Polynomial_padic):
                 x = list(x.list())
             else:
                 x = [R(a) for a in x.list()]
-        elif isinstance(x, list):
+        elif isinstance(x, (list, tuple)):
+            if isinstance(x, tuple):
+                x = list(x)
             if check:
                 x = [R(a) for a in x]
         elif isinstance(x, dict):

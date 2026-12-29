@@ -61,6 +61,16 @@ class Polynomial_padic_capped_relative_dense(Polynomial_generic_cdv, Polynomial_
             sage: g2 = S(f)
             sage: 25*g2
             (5^2 + O(5^22))*y + 5^3 + O(5^23)
+
+        The polynomial ring accepts a tuple wherever it accepts a coefficient list::
+
+            sage: K = Qp(3, 5)
+            sage: R.<t> = K[]
+            sage: R((1, 2)) == R([1, 2])
+            True
+            sage: S.<u> = ZpCA(3, 5)[]
+            sage: S((1, 2)) == S([1, 2])
+            True
         """
         Polynomial.__init__(self, parent, is_gen=is_gen)
         self._polygon = None
@@ -127,6 +137,8 @@ class Polynomial_padic_capped_relative_dense(Polynomial_generic_cdv, Polynomial_
         # The default behavior, if we haven't already figured out what
         # the type is, is to assume it coerces into the base_ring as a
         # constant polynomial
+        elif isinstance(x, tuple):
+            x = list(x)
         elif not isinstance(x, list):
             x = [x]  # constant polynomial
 
