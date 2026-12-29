@@ -88,7 +88,7 @@ import sage.rings.real_double
 import sage.rings.real_lazy
 import sage.rings.real_mpfr
 import sage.structure.coerce_exceptions
-from sage.arith.misc import euler_phi, factor, gcd, next_prime, previous_prime
+from sage.arith.misc import euler_phi, gcd, next_prime, previous_prime
 from sage.categories.homset import Hom
 from sage.categories.number_fields import NumberFields
 from sage.categories.sets_cat import Sets
@@ -4146,19 +4146,23 @@ class NumberField_generic(WithEqualityById, number_field_base.NumberField):
             sage: K.<xi> = NumberField(x^3 - 3*x + 1)
             sage: K.completely_split_primes(100)
             [17, 19, 37, 53, 71, 73, 89]
+
+        The equation order can have nontrivial index::
+
+            sage: K = QuadraticField(17, 'a')
+            sage: len(K.primes_above(2)), K.completely_split_primes(5)
+            (2, [2])
+            sage: L = K.extension(polygen(ZZ)^2 - 3, 'b')
+            sage: L.completely_split_primes(20)
+            [13]
         """
         from sage.rings.fast_arith import prime_range
-        from sage.rings.finite_rings.finite_field_constructor import GF
-        from sage.rings.polynomial.polynomial_ring_constructor import PolynomialRing
 
-        split_primes = []
-        for p in prime_range(B):
-            Fp = GF(p)
-            FpT = PolynomialRing(Fp, 'T')
-            g = FpT(self.defining_polynomial())
-            if len(factor(g)) == self.degree():
-                split_primes.append(p)
-        return split_primes
+        # Counting roots of the defining polynomial can miss split primes
+        # dividing the index of the equation order.
+        K = self.pari_nf()
+        degree = self.absolute_degree()
+        return [p for p in prime_range(B) if len(K.idealprimedec(p, 1)) == degree]
 
     def _is_valid_homomorphism_(self, codomain, im_gens, base_map=None):
         """
