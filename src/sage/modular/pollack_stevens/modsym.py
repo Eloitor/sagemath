@@ -1601,11 +1601,19 @@ class PSModularSymbolElement_dist(PSModularSymbolElement):
             True
             sage: f.specialize(Qp(5,20))
             Modular symbol of level 5 with values in Sym^0 Q_5^2
+
+        TESTS::
+
+            sage: D = OverconvergentDistributions(0, 3, 5)
+            sage: M = PollackStevensModularSymbols(3, coefficients=D)
+            sage: f = M(1).specialize()
+            sage: type(f) is f.parent().element_class, hasattr(f, 'lift')
+            (True, True)
         """
         if new_base_ring is None:
             new_base_ring = self.base_ring()
-        return self.__class__(self._map.specialize(new_base_ring),
-                              self.parent()._specialize_parent_space(new_base_ring), construct=True)
+        target = self.parent()._specialize_parent_space(new_base_ring)
+        return target(self._map.specialize(new_base_ring))
 
     def padic_lseries(self, *args, **kwds):
         """
