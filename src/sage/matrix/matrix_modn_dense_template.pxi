@@ -2015,6 +2015,15 @@ cdef class Matrix_modn_dense_template(Matrix_dense):
             ....:    for i in range(10):
             ....:        A = random_matrix(GF(3), 100, 100, implementation='linbox')
             ....:        A.echelonize(algorithm='all')
+
+        Use the full row width when copying the result from FLINT::
+
+            sage: A = matrix(GF(5), [[2, 4, 1]], implementation='linbox')
+            sage: A.echelon_form(algorithm='flint')
+            [1 2 3]
+            sage: E, T = A.echelon_form(transformation=True)
+            sage: T*A == E
+            True
         """
         x = self.fetch('in_echelon_form')
         if x is not None:
@@ -2039,7 +2048,7 @@ cdef class Matrix_modn_dense_template(Matrix_dense):
                 T = T._change_implementation(self.parent().Element)
             assert E.nrows() == self.nrows()
             for i in range(self._nrows):
-                for j in range(self._nrows):
+                for j in range(self._ncols):
                     self.set_unsafe_ui(i, j, E.get_unsafe_ui(i, j))
             self.cache('pivots', E.pivots())
             self.cache('in_echelon_form', True)
