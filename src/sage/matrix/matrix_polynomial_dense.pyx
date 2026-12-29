@@ -219,11 +219,22 @@ cdef class Matrix_polynomial_dense(Matrix_generic_dense):
             sage: M.degree_matrix(shifts=[-1,2], row_wise=False)
             [ 0 -2 -1]
             [ 5 -2 -2]
+
+        An empty degree matrix has integer entries and the original shape::
+
+            sage: R.<x> = GF(5)[]
+            sage: A = matrix(R, 0, 3)
+            sage: A.degree_matrix(shifts=[0]*3).dimensions()
+            (0, 3)
+            sage: A.T.degree_matrix(shifts=[]).parent() == MatrixSpace(ZZ, 3, 0)
+            True
         """
         self._check_shift_dimension(shifts,row_wise)
+        from sage.matrix.constructor import matrix
+        if not self.nrows() or not self.ncols():
+            return matrix(ZZ, self.nrows(), self.ncols())
         if shifts is None:
             return self.apply_map(lambda x: x.degree())
-        from sage.matrix.constructor import matrix
         zero_degree = min(shifts) - 1
         if row_wise:
             return matrix(ZZ, [[self[i,j].degree() + shifts[j]
@@ -254,9 +265,17 @@ cdef class Matrix_polynomial_dense(Matrix_generic_dense):
             [1 5 4 0]
             [1 1 2 0]
             [4 1 5 6]
+
+        An empty coefficient matrix keeps the number of columns::
+
+            sage: R.<x> = GF(5)[]
+            sage: A = matrix(R, 0, 3)
+            sage: A.constant_matrix().dimensions()
+            (0, 3)
         """
         from sage.matrix.constructor import matrix
-        return matrix(self.base_ring().base_ring(), [[self[i,j].constant_coefficient()
+        return matrix(self.base_ring().base_ring(), self.nrows(), self.ncols(),
+            [[self[i,j].constant_coefficient()
             for j in range(self.ncols())] for i in range(self.nrows())])
 
     def is_constant(self):
@@ -1336,9 +1355,20 @@ cdef class Matrix_polynomial_dense(Matrix_generic_dense):
 
             sage: M.leading_matrix(shifts=[], row_wise=False)
             []
+
+        The coefficient field is known even without any entries::
+
+            sage: R.<x> = GF(5)[]
+            sage: A = matrix(R, 0, 3)
+            sage: A.leading_matrix().parent() == MatrixSpace(GF(5), 0, 3)
+            True
+            sage: A.T.leading_matrix(row_wise=False).base_ring() == GF(5)
+            True
         """
         self._check_shift_dimension(shifts,row_wise)
         from sage.matrix.constructor import matrix
+        if not self.nrows() or not self.ncols():
+            return matrix(self.base_ring().base_ring(), self.nrows(), self.ncols())
         if row_wise:
             row_degrees = self.row_degrees(shifts)
             if shifts is None:
