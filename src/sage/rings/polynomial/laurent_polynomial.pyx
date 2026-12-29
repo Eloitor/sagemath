@@ -2111,6 +2111,18 @@ cdef class LaurentPolynomial_univariate(LaurentPolynomial):
             ...
             TypeError: number of arguments does not match number of
              variables in parent
+
+        The coefficient polynomial is evaluated exactly::
+
+            sage: L.<x> = LaurentPolynomialRing(QQ)
+            sage: parent((x^(-1))(int(3))) is QQ
+            True
+
+        The same floating-point factor cannot multiply a residue class::
+
+            sage: L.<x> = LaurentPolynomialRing(GF(3))
+            sage: (x^(-1))(int(2))
+            2
         """
         if kwds:
             f = self.subs(**kwds)
@@ -2125,6 +2137,11 @@ cdef class LaurentPolynomial_univariate(LaurentPolynomial):
                             " of variables in parent")
         if isinstance(x[0], tuple):
             x = x[0]
+        if isinstance(x[0], int):
+            from sage.rings.integer_ring import ZZ
+            from sage.structure.element import canonical_coercion
+            value = canonical_coercion(self.base_ring().zero(), ZZ(x[0]))[1]
+            x = (value,) + x[1:]
         return self.__u(x) * (x[0]**self.__n)
 
     def factor(self):
