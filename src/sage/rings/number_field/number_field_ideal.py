@@ -3071,12 +3071,20 @@ class NumberFieldFractionalIdeal(MultiplicativeGroupElement, NumberFieldIdeal,
             Fractional ideal (3, 1/2*a + 1/2)
             sage: J.is_coprime(M)
             True
+
+        The first ideal must also be integral::
+
+            sage: K = QuadraticField(2, 'a')
+            sage: K.ideal(1/2).prime_to_idealM_part(3)
+            Traceback (most recent call last):
+            ...
+            TypeError: prime_to_idealM_part defined only for integral ideals
         """
         # Catch invalid inputs by making sure that we can make an ideal out of M.
         k = self.number_field()
         M = k.ideal(M)
 
-        if not self.is_integral or not M.is_integral():
+        if not self.is_integral() or not M.is_integral():
             raise TypeError("prime_to_idealM_part defined only for integral ideals")
 
         if self.is_coprime(M):
