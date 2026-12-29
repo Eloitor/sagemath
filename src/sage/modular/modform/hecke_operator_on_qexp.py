@@ -190,6 +190,9 @@ def hecke_operator_on_basis(B, n, k, eps=None, already_echelonized=False):
         [q - 24*q^2 + 252*q^3 - 1472*q^4 + 4830*q^5 + O(q^6),
          1 + 65520/691*q + 134250480/691*q^2 + 11606736960/691*q^3 + 274945048560/691*q^4 + 3199218815520/691*q^5 + O(q^6)]
         sage: hecke_operator_on_basis(ModularForms(1,12).q_expansion_basis(), 3, 12)
+        [   252      0]
+        [     0 177148]
+        sage: hecke_operator_on_basis(ModularForms(1,12).q_expansion_basis(3), 3, 12)
         Traceback (most recent call last):
         ...
         ValueError: the given basis vectors must be linearly independent
@@ -199,6 +202,12 @@ def hecke_operator_on_basis(B, n, k, eps=None, already_echelonized=False):
         [     0 177148]
 
     TESTS:
+
+    The coefficients through `q^2` suffice to compute the eigenvalue
+    of `T_2` on the discriminant form::
+
+        sage: hecke_operator_on_basis([delta_qexp(3).change_ring(QQ)], 2, 12)
+        [-24]
 
     This shows that the problem with finite fields reported at :issue:`8281` is solved::
 
@@ -239,7 +248,8 @@ def hecke_operator_on_basis(B, n, k, eps=None, already_echelonized=False):
         raise TypeError("each element of B must be a power series")
     n = Integer(n)
     k = Integer(k)
-    prec = (f.prec() - 1) // n
+    # The coefficient at m needs terms through m*n, including m = 0.
+    prec = (min(g.prec() for g in B) - 1) // n + 1
     A = R**prec
     V = A.span_of_basis([g.padded_list(prec) for g in B],
                         already_echelonized=already_echelonized)
