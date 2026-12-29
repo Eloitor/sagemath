@@ -2183,6 +2183,13 @@ class pAdicAutomorphicForms(Module, UniqueRepresentation):
             sage: H = X.harmonic_cocycles(2,prec=10)
             sage: A = X.padic_automorphic_forms(2,prec=10)
             sage: TestSuite(A).run()
+
+        The coefficient field can supply the precision::
+
+            sage: X = BruhatTitsQuotient(3, 5)
+            sage: A = X.padic_automorphic_forms(2, R=Qp(3, 8), overconvergent=True)
+            sage: A._U.precision_cap()
+            8
         """
         if R is None:
             if not isinstance(U, Integer):
@@ -2197,6 +2204,8 @@ class pAdicAutomorphicForms(Module, UniqueRepresentation):
         if isinstance(U, Integer):
             if t is None:
                 if overconvergent:
+                    if prec is None:
+                        prec = self._R.precision_cap()
                     t = prec - U + 1
                 else:
                     t = 0
