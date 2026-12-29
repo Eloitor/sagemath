@@ -727,11 +727,21 @@ class ArbitraryWeight(WeightCharacter):
             0
             sage: kappa(2 + 2*23 + 11*23^2 + O(23^3))
             16 + 7*23 + O(23^3)
+
+        TESTS::
+
+            sage: k = pAdicWeightSpace(3)(Qp(3)(4), 0, algebraic=False)
+            sage: k(Qp(5)(5))
+            Traceback (most recent call last):
+            ...
+            TypeError: x must be an integer or a 3-adic integer
         """
         from sage.misc.verbose import verbose
 
         if not isinstance(x, pAdicGenericElement):
             x = Qp(self._p)(x)
+        elif x.parent().prime() != self._p:
+            raise TypeError("x must be an integer or a %s-adic integer" % self._p)
         if x.valuation() != 0:
             return 0
 
