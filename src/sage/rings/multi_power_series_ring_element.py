@@ -1289,9 +1289,16 @@ class MPowerSeries(PowerSeries):
             ....: + 2/3*y^6*z^8 + H.O(15)
             sage: h.V(3)
             -x^3*y^12*z^21 - 1/4*y^3*z^36 + 1/2*x^21*y^15*z^6 + 2/3*y^18*z^24 + O(x, y, z)^45
+
+        The series may have no known nonzero terms::
+
+            sage: H.O(3).V(2)
+            0 + O(x, y, z)^6
+            sage: H.zero().V(2).parent() is H
+            True
         """
         cd = self.coefficients()
-        Vs = sum(v * k**n for k, v in cd.items())
+        Vs = self.parent().sum(v * k**n for k, v in cd.items())
         return Vs.add_bigoh(self.prec()*n)
 
     def prec(self):
