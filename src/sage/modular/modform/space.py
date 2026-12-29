@@ -730,6 +730,14 @@ class ModularFormsSpace(hecke.HeckeModule_generic):
             sage: S = CuspForms(11,2)
             sage: S.q_integral_basis(5)
             [q - 2*q^2 - q^3 + 2*q^4 + O(q^5)]
+
+        TESTS::
+
+            sage: M = EisensteinForms(1, 12, use_cache=False)
+            sage: a = M.q_integral_basis(1)[0][0]
+            sage: B = M.q_integral_basis(2)
+            sage: a, M.q_integral_basis(1)[0][0]
+            (691, 691)
         """
         if not self.base_ring() == QQ:
             raise TypeError("the base ring must be Q")
@@ -738,6 +746,11 @@ class ModularFormsSpace(hecke.HeckeModule_generic):
         if prec == 0:
             z = R(0, prec)
             return Sequence([z] * int(self.dimension()), cr=True)
+        # Saturation need not commute with truncation. Compute enough
+        # coefficients to determine integrality before reducing precision.
+        if prec < self.sturm_bound():
+            B = self.q_integral_basis(self.sturm_bound())
+            return Sequence([f.add_bigoh(prec) for f in B], cr=True)
         try:
             current_prec, B = self.__q_integral_basis
         except AttributeError:
