@@ -3641,7 +3641,7 @@ class QuaternionFractionalIdeal_rational(QuaternionFractionalIdeal):
             sage: I.right_order() == Or
             True
 
-        ALGORITHM: Let `b_1, b_2, b_3, b_3` be a basis for this
+        ALGORITHM: Let `b_1, b_2, b_3, b_4` be a basis for this
         fractional ideal `I`, and assume we want to compute the left
         order of `I` in the quaternion algebra `Q`.  Then
         multiplication by `b_i` on the right defines a map `B_i:Q \to
@@ -3662,6 +3662,15 @@ class QuaternionFractionalIdeal_rational(QuaternionFractionalIdeal):
         .. MATH::
 
            R = \{\alpha \in Q : \alpha b_n \in I, n=1,2,3,4\}.
+
+        TESTS::
+
+            sage: B = QuaternionAlgebra(1, 1)
+            sage: i, j, k = B.gens()
+            sage: I = B.ideal([1+i, 2*i, j, k])
+            sage: O = B.quaternion_order([1, i, j+k, 2*k])
+            sage: I.left_order() == O, I.right_order() == O
+            (True, True)
         """
         if side == 'left':
             action = 'right'
@@ -3672,12 +3681,15 @@ class QuaternionFractionalIdeal_rational(QuaternionFractionalIdeal):
         Q = self.quaternion_algebra()
         if Q.base_ring() != QQ:
             raise NotImplementedError("computation of left and right orders only implemented over QQ")
-        M = [(~b).matrix(action=action) for b in self.basis()]
-        B = self.basis_matrix()
-        invs = [B * m for m in M]
-        # Now intersect the row spans of each matrix in invs
-        ISB = [Q(v) for v in intersection_of_row_modules_over_ZZ(invs).row_module(ZZ).basis()]
-        return Q.quaternion_order(ISB)
+        # A row x belongs to the order iff x * M_b * T is integral
+        # for every basis element b. Take the dual of the lattice of
+        # columns, since the individual M_b can be singular.
+        T = ~self.basis_matrix()
+        columns = [v for b in self.basis()
+                   for v in (b.matrix(action=action) * T).columns()]
+        dual = (QQ**4).span(columns, ZZ).basis_matrix()
+        basis = (~dual.transpose()).row_module(ZZ).basis()
+        return Q.quaternion_order([Q(v) for v in basis])
 
     def left_order(self):
         r"""
