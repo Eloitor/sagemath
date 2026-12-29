@@ -1219,9 +1219,16 @@ class MPowerSeries(PowerSeries):
             3*s + 3*t + s^2 + 5*s*t + t^2
             sage: g2 == g.truncate()
             True
+
+        Sparse series also use monomials as keys, not exponent tuples::
+
+            sage: R.<x,y> = PowerSeriesRing(QQ, sparse=True)
+            sage: f = 2*x*y + R.O(3)
+            sage: f.coefficients()
+            {x*y: 2}
+            sage: f.V(2)
+            2*x^2*y^2 + O(x, y)^6
         """
-        if self.is_sparse():
-            return self.monomial_coefficients()
         tmp = {}
         for j in self._bg_value.coefficients():
             for m in j.monomials():
