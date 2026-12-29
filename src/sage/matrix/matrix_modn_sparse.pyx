@@ -492,9 +492,19 @@ cdef class Matrix_modn_sparse(Matrix_sparse):
         return ans
 
     def swap_rows(self, r1, r2):
-        self.check_bounds_and_mutability(r1,0)
-        self.check_bounds_and_mutability(r2,0)
-        self.swap_rows_c(r1, r2)
+        """
+        Swap rows even if the matrix has no columns.
+
+        TESTS::
+
+            sage: A = matrix(GF(5), 2, 0, sparse=True)
+            sage: A.swap_rows(0, 1)
+            sage: A.dimensions()
+            (2, 0)
+        """
+        self.check_row_bounds_and_mutability(r1, r2)
+        if r1 != r2:
+            self.swap_rows_c(r1, r2)
 
     cdef swap_rows_c(self, Py_ssize_t n1, Py_ssize_t n2):
         """
