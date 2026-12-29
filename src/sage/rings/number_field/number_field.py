@@ -3973,6 +3973,15 @@ class NumberField_generic(WithEqualityById, number_field_base.NumberField):
              Fractional ideal (a + 3)]
             sage: [p.norm() for p in P]
             [2, 3, 5, 11, 17, 23, 25, 29]
+
+        In a relative field the numerical bound applies to the absolute norm::
+
+            sage: K = QuadraticField(17, 'a')
+            sage: L = K.extension(polygen(ZZ)^2 - 3, 'b')
+            sage: [P.absolute_norm() for P in L.primes_of_bounded_norm(2)]
+            [2, 2]
+            sage: [P.absolute_norm() for P in L.primes_of_bounded_norm_iter(2)]
+            [2, 2]
         """
         try:
             B = ZZ(B)
@@ -3989,8 +3998,8 @@ class NumberField_generic(WithEqualityById, number_field_base.NumberField):
             return prime_range(B + 1, algorithm='pari_isprime')
         P = (pp for p in prime_range(B + 1, algorithm='pari_isprime')
              for pp in self.primes_above(p))
-        P = [p for p in P if p.norm() <= B]
-        P.sort(key=lambda P: (P.norm(), P))
+        P = [p for p in P if p.absolute_norm() <= B]
+        P.sort(key=lambda P: (P.absolute_norm(), P))
         return P
 
     def primes_of_bounded_norm_iter(self, B):
@@ -4042,7 +4051,7 @@ class NumberField_generic(WithEqualityById, number_field_base.NumberField):
         else:
             for p in prime_range(B + 1, algorithm='pari_isprime'):
                 for pp in self.primes_above(p):
-                    if pp.norm() <= B:
+                    if pp.absolute_norm() <= B:
                         yield pp
 
     def primes_of_degree_one_iter(self, num_integer_primes=10000, max_iterations=100):
