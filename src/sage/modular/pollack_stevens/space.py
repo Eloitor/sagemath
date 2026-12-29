@@ -265,6 +265,15 @@ class PollackStevensModularSymbolspace(Module):
             sage: M = PollackStevensModularSymbols(Gamma0(11), coefficients=D)
             sage: M(1) # indirect doctest
             Modular symbol of level 11 with values in Space of 11-adic distributions with k=0 action and precision cap 20
+
+        TESTS::
+
+            sage: A = PollackStevensModularSymbols(11, weight=0)
+            sage: B = PollackStevensModularSymbols(3, weight=0)
+            sage: B(A(1)).values()
+            Traceback (most recent call last):
+            ...
+            ValueError: incompatible levels for modular symbols
         """
         if isinstance(data, PSModularSymbolElement):
             data = data._map
@@ -274,6 +283,8 @@ class PollackStevensModularSymbolspace(Module):
             # a dict, or a single distribution specifying a constant symbol, etc.
             data = ManinMap(self._coefficients, self._source, data)
 
+        if data._manin.level() != self.level():
+            raise ValueError("incompatible levels for modular symbols")
         if data._codomain != self._coefficients:
             data = data.extend_codomain(self._coefficients)
 
