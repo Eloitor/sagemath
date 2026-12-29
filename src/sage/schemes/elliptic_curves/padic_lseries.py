@@ -1714,6 +1714,16 @@ class pAdicLseriesSupersingular(pAdicLseries):
             sage: h = L.Dp_valued_height(7)
             sage: h(E.gens()[0])
             (3*5 + 5^2 + 2*5^3 + 3*5^4 + 4*5^5 + 5^6 + 5^7 + O(5^8), 5^2 + 4*5^4 + 2*5^7 + 3*5^8 + O(5^9))
+
+        TESTS::
+
+            sage: # needs eclib
+            sage: E = EllipticCurve('11a1')
+            sage: h = E.padic_lseries(2).Dp_valued_height(6)
+            sage: h(E(0))
+            (0, 0)
+            sage: h(E(5, 5))
+            (0, 0)
         """
         E = self._E
         p = self._p
@@ -1728,7 +1738,7 @@ class pAdicLseriesSupersingular(pAdicLseries):
 
         def height(P, check=True):
             if P.is_finite_order():
-                return Qp(p,prec)(0)
+                return vector(Qp(p, prec), [0, 0])
             if check:
                 assert P.curve() == E, 'the point P must lie on the curve from which the height function was created'
 
