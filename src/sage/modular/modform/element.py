@@ -1671,7 +1671,7 @@ class Newform(ModularForm_abstract):
 
         INPUT:
 
-        - ``n`` -- positive integer
+        - ``n`` -- nonnegative integer
 
         OUTPUT: the coefficient of `q^n` in the power series of ``self``
 
@@ -1679,6 +1679,8 @@ class Newform(ModularForm_abstract):
 
             sage: f = Newforms(11)[0]; f
             q - 2*q^2 - q^3 + 2*q^4 + q^5 + O(q^6)
+            sage: f.coefficient(0)
+            0
             sage: f.coefficient(100)
             -8
 
@@ -1687,6 +1689,8 @@ class Newform(ModularForm_abstract):
             sage: g.coefficient(3)
             -2*a0 - 1
         """
+        if n == 0:
+            return self.base_ring().zero()
         return self.modular_symbols(1).eigenvalue(n, self._name())
 
     def _compute(self, X):
@@ -1714,9 +1718,18 @@ class Newform(ModularForm_abstract):
             -a1^4 + 5*a1^2 - 4
             sage: l[-1].parent() is K
             True
+
+        A newform vanishes at infinity. There is no need to evaluate
+        a Hecke operator at index zero::
+
+            sage: f.coefficients([0, 1, 0])
+            [0, 1, 0]
+            sage: f.coefficient(0).parent() is K
+            True
         """
         M = self.modular_symbols(1)
-        return [M.eigenvalue(x, name=self._name()) for x in X]
+        return [self.base_ring().zero() if x == 0 else M.eigenvalue(x, name=self._name())
+                for x in X]
 
     def element(self):
         """
