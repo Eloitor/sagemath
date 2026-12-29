@@ -347,6 +347,16 @@ cdef class LocalGenericElement(CommutativeRingElement):
             sage: a = F(0)
             sage: a.slice(0,None)
             0
+
+        An exact zero has no first digit::
+
+            sage: K.<a> = Qq(9, 8)
+            sage: K.zero().slice(None, 4)
+            O(3^4)
+            sage: K.zero().slice(None, -1)
+            O(3^-1)
+            sage: K.zero().slice(None, None)
+            0
         """
         if k is None:
             k = 1
@@ -358,6 +368,9 @@ cdef class LocalGenericElement(CommutativeRingElement):
             j = self.precision_absolute()
             if j is infinity:
                 return self.parent()(0)
+
+        if self.valuation() is infinity:
+            return self.add_bigoh(j)
 
         start = i
         stop = j
