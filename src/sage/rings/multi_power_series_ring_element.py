@@ -447,6 +447,15 @@ class MPowerSeries(PowerSeries):
             s^2 + i*s*t + (4*i + 3)*s^3 + O(s, t)^4
             sage: f(t, s, base_map=cc)
             (-i)*s*t + t^2 + (-4*i + 3)*t^3 + O(s, t)^4
+
+        Even substituting zero cannot recover an unknown constant term::
+
+            sage: R.O(0)(0, 0)
+            0 + O(s, t)^0
+            sage: R.O(0)(s, 0)
+            0 + O(s, t)^0
+            sage: R.O(1)(0, 0)
+            0
         """
         if len(x) != self.parent().ngens():
             raise ValueError("Number of arguments does not match number of variables in parent.")
@@ -465,14 +474,14 @@ class MPowerSeries(PowerSeries):
             if xi.valuation() == 0 and self.prec() is not infinity:
                 raise TypeError("Substitution defined only for elements of positive valuation, unless self has infinite precision.")
             elif xi.valuation() > 0:
-                sub_dict[self.parent()._poly_ring().gens()[i]] = xi.add_bigoh(xi.valuation() * self.prec())
+                bound = xi.valuation() * self.prec() if self.prec() else 0
+                sub_dict[self.parent()._poly_ring().gens()[i]] = xi.add_bigoh(bound)
                 valn_list.append(xi.valuation())
             else:
                 sub_dict[self.parent()._poly_ring().gens()[i]] = xi
-        if self.prec() is infinity:
-            newprec = infinity
-        else:
-            newprec = self.prec()*min(valn_list)
+        newprec = self.prec()
+        if newprec and newprec is not infinity:
+            newprec *= min(valn_list)
         return self.parent()(self._value().subs(sub_dict)).add_bigoh(newprec)
 
     def _subs_formal(self, *x, **kwds):
