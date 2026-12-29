@@ -88,6 +88,14 @@ def CongruenceSubgroup_constructor(*args):
         Traceback (most recent call last):
         ...
         TypeError: Ring of definition must be Z / NZ for some N
+
+    Determinant one alone does not determine the matrix size::
+
+        sage: M = identity_matrix(Zmod(3), 3)
+        sage: CongruenceSubgroup([M]) == Gamma(3)
+        Traceback (most recent call last):
+        ...
+        ValueError: generators must be 2 by 2 matrices
     """
     from sage.groups.matrix_gps.finitely_generated import MatrixGroup
     from sage.groups.matrix_gps.matrix_group import MatrixGroup_base
@@ -106,6 +114,8 @@ def CongruenceSubgroup_constructor(*args):
     if not hasattr(R, "cover_ring") or R.cover_ring() != ZZ:
         raise TypeError("Ring of definition must be Z / NZ for some N")
 
+    if G.matrix_space().nrows() != 2:
+        raise ValueError("generators must be 2 by 2 matrices")
     if not all(x.matrix().det() == 1 for x in G.gens()):
         raise ValueError("Group must be contained in SL(2, Z / N)")
     GG = _minimize_level(G)
