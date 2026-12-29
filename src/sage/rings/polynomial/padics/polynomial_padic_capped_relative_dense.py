@@ -931,8 +931,18 @@ class Polynomial_padic_capped_relative_dense(Polynomial_generic_cdv, Polynomial_
             (1 + O(3^10))*T + 2 + O(3^10)
             sage: f.valuation()
             0
+
+        The constant term vanishes at the available precision, even before
+        the first degree computation::
+
+            sage: f = T + K(1, 1) + 2
+            sage: f.valuation(), f.degree(), f.valuation()
+            (1, 1, 1)
+            sage: f.valuation(0)
+            0
         """
         if val_of_var is None:
+            self._normalize()
             return self._poly.valuation()
         if self._valaddeds is None:
             self._comp_valaddeds()
