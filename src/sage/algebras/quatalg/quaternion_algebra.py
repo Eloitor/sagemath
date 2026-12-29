@@ -3527,7 +3527,7 @@ class QuaternionFractionalIdeal_rational(QuaternionFractionalIdeal):
 
         INPUT:
 
-        - `\alpha` -- nonzero element of quaternion algebra
+        - `\alpha` -- invertible element of quaternion algebra
 
         - ``left`` -- boolean (default: ``False``); if ``True`` multiply
           `\alpha` on the left, otherwise multiply `\alpha` on the right
@@ -3582,11 +3582,23 @@ class QuaternionFractionalIdeal_rational(QuaternionFractionalIdeal):
             ....:     ]
             [True, True]
             [True, True]
+
+        Regression test::
+
+            sage: B = QuaternionAlgebra(1, 1)
+            sage: i, j, k = B.gens()
+            sage: I = B.ideal([1+i, 2*i, j, k])
+            sage: I.scale(1+i)
+            Traceback (most recent call last):
+            ...
+            ValueError: the scaling factor must be invertible
         """
         Q = self.quaternion_algebra()
         alpha = Q(alpha)
         if alpha.is_zero():
             raise ValueError("the scaling factor must be nonzero")
+        if not alpha.reduced_norm():
+            raise ValueError("the scaling factor must be invertible")
         if left:
             gens = basis_for_quaternion_lattice([alpha * b for b in self.basis()])
         else:
