@@ -1081,6 +1081,19 @@ class pAdicLseriesOrdinary(pAdicLseries):
             2
             sage: EllipticCurve('50b1').padic_lseries(3, implementation='sage')._c_bound()
             1
+
+        TESTS::
+
+            sage: # needs eclib
+            sage: E = EllipticCurve('33a2')
+            sage: L = E.padic_lseries(2)
+            sage: L._c_bound(sign=-1)
+            2
+            sage: F = E.optimal_curve()
+            sage: E.real_components(), F.real_components()
+            (2, 2)
+            sage: (E.period_lattice().basis()[1].imag() / F.period_lattice().basis()[1].imag()).round()
+            2
         """
         E = self._E
         p = self._p
@@ -1143,7 +1156,7 @@ class pAdicLseriesOrdinary(pAdicLseries):
             om = L[1].imag()
             if E.real_components() == 1:
                 om *= 2
-            om0 = L[1].imag()
+            om0 = L0[1].imag()
             if E0.real_components() == 1:
                 om0 *= 2
         m = max(isog.matrix().list())
