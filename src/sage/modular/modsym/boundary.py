@@ -332,12 +332,24 @@ class BoundarySpace(hecke.HeckeModule_generic):
             False
             sage: B2 == ModularSymbols(17, 2).boundary_space()
             False
+
+        TESTS::
+
+            sage: P = ModularSymbols(11, sign=1).boundary_space()
+            sage: N = ModularSymbols(11, sign=-1).boundary_space()
+            sage: P(Cusp(0)), N(Cusp(0)), P == N
+            ([0], 0, False)
+            sage: B = ModularSymbols(Gamma1(11), base_ring=GF(5)).boundary_space()
+            sage: B == ModularSymbols(Gamma1(11)).boundary_space()
+            False
         """
         if type(self) is not type(other):
             return NotImplemented
 
-        return richcmp((self.group(), self.weight(), self.character()),
-                       (other.group(), other.weight(), other.character()),
+        return richcmp((self.group(), self.weight(), self.sign(),
+                        self.base_ring(), self.character()),
+                       (other.group(), other.weight(), other.sign(),
+                        other.base_ring(), other.character()),
                        op)
 
     def _known_cusps(self) -> list:
