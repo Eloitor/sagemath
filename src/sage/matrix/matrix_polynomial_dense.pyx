@@ -4224,6 +4224,18 @@ cdef class Matrix_polynomial_dense(Matrix_generic_dense):
             sage: P,rdeg = F._interpolant_basis_iterative(points, shifts)
             sage: rdeg == shifts and P == 1
             True
+
+        An input factor consumes just one occurrence of an interpolation point::
+
+            sage: R.<x> = GF(5)[]
+            sage: F = matrix(R, [[x]])
+            sage: F.minimal_interpolant_basis([0, 0])
+            [x]
+            sage: F.minimal_interpolant_basis([0, 0], row_wise=False, normal_form=True)
+            [x]
+            sage: A = matrix(R, [[x-1, 0], [0, (x-1)^2]])
+            sage: A.minimal_interpolant_basis([1, 1, 1]) == diagonal_matrix([(x-1)^2, x-1])
+            True
         """
         from sage.matrix.constructor import matrix  # for identity
         from copy import copy
@@ -4291,9 +4303,13 @@ cdef class Matrix_polynomial_dense(Matrix_generic_dense):
                 x = self.base_ring().gen()
                 intbas.rescale_row(pi, x - pt)
                 residuals.rescale_row(pi, x - pt)
-                # divide residual column by x - pt
+
+            # Even if the column already vanished at pt, the next
+            # occurrence of pt must test the quotient by this factor.
+            if len(rem_points[j]) > 0:
+                factor = self.base_ring().gen() - pt
                 for i in range(m):
-                    residuals[i, j] = residuals[i, j] // (x - pt)
+                    residuals[i, j] = residuals[i, j] // factor
 
             # If rem_points[j] is now empty, there is no more work to do in
             # this column: remove column j of residual,rem_points,rem_index
