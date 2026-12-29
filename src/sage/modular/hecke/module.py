@@ -1172,6 +1172,14 @@ class HeckeModule_free_module(HeckeModule_generic):
             sage: CuspForms(1, 24).dual_hecke_matrix(5)
             [     44656110        -15040]
             [-307849789440      28412910]
+
+        TESTS::
+
+            sage: M = ModularSymbols(19, 2, sign=1)
+            sage: T = M.hecke_matrix(2)
+            sage: U = M.dual_hecke_matrix(2)
+            sage: T.is_immutable(), U.is_immutable()
+            (True, True)
         """
         n = int(n)
         try:
@@ -1180,6 +1188,7 @@ class HeckeModule_free_module(HeckeModule_generic):
             self._dual_hecke_matrices = {}
         if n not in self._dual_hecke_matrices:
             T = self._compute_dual_hecke_matrix(n)
+            T.set_immutable()
             self._dual_hecke_matrices[n] = T
         return self._dual_hecke_matrices[n]
 
