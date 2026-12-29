@@ -2017,6 +2017,8 @@ cdef class PowerSeries(AlgebraElement):
         prec = min(prec, self.prec())
         if isinstance(prec, InfinityElement):
             prec = R.default_prec()
+        if val is infinity:
+            return R.one().add_bigoh(prec)
         n_inv_factorial = R.base_ring().one()
         x_pow_n = R.one()
         x2 = x ** 2
@@ -2086,6 +2088,12 @@ cdef class PowerSeries(AlgebraElement):
 
             sage: sin(a^2 + T.O(5))
             a^2 + O(a, b)^5
+
+        The exact zero series has infinite valuation::
+
+            sage: A.<x> = PowerSeriesRing(QQ)
+            sage: A.zero().sin(prec=5)
+            O(x^5)
         """
         R = self.parent()
 
@@ -2101,6 +2109,8 @@ cdef class PowerSeries(AlgebraElement):
         prec = min(prec, self.prec())
         if isinstance(prec, InfinityElement):
             prec = R.default_prec()
+        if val is infinity:
+            return R.zero().add_bigoh(prec)
         n_inv_factorial = R.base_ring().one()
         x_pow_n = x
         x2 = x ** 2
@@ -2249,6 +2259,8 @@ cdef class PowerSeries(AlgebraElement):
         prec = min(prec, self.prec())
         if isinstance(prec, InfinityElement):
             prec = R.default_prec()
+        if val is infinity:
+            return R.zero().add_bigoh(prec)
         n_inv_factorial = R.base_ring().one()
         x_pow_n = x
         x2 = x ** 2
@@ -2320,6 +2332,12 @@ cdef class PowerSeries(AlgebraElement):
 
             sage: cosh(a^2 + T.O(5))
             1 + 1/2*a^4 + O(a, b)^5
+
+        At zero the constant term one is the entire known prefix::
+
+            sage: A.<x> = PowerSeriesRing(QQ)
+            sage: A.zero().cosh(prec=5)
+            1 + O(x^5)
         """
         R = self.parent()
 
@@ -2334,6 +2352,8 @@ cdef class PowerSeries(AlgebraElement):
         prec = min(prec, self.prec())
         if isinstance(prec, InfinityElement):
             prec = R.default_prec()
+        if val is infinity:
+            return R.one().add_bigoh(prec)
         n_inv_factorial = R.base_ring().one()
         x_pow_n = R.one()
         x2 = x ** 2
