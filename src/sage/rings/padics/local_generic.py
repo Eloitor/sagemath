@@ -1572,6 +1572,15 @@ class LocalGeneric(Parent):
             0
             sage: matrix(Qp(37),[O(37)]).determinant()
             O(37)
+
+        Do not let the absolute cap truncate the product of the scaled pivots::
+
+            sage: R = ZpCA(3, 5)
+            sage: A = diagonal_matrix(R, [R(1, 2)] * 3)
+            sage: A.det()
+            1 + O(3^2)
+            sage: A.is_invertible() and A.det().parent() is R
+            True
         """
         n = M.nrows()
 
@@ -1585,7 +1594,11 @@ class LocalGeneric(Parent):
         S = copy(M)
         shift_rows, shift_cols = self._matrix_flatten_precision(S)
         shift = sum(shift_rows) + sum(shift_cols)
-        det = R(1)
+        # Undo the scaling before imposing an absolute precision cap.
+        # The product of the scaled pivots can vanish modulo that cap
+        # even when the original determinant is a unit.
+        uncapped_product = shift > 0 and R.is_capped_absolute()
+        det = R.fraction_field().one() if uncapped_product else R.one()
 
         sign = 1
         valdet = 0
@@ -1643,4 +1656,5 @@ class LocalGeneric(Parent):
             det = (sign*det).add_bigoh(valdet+relprec)
         else:
             det = sign*det
-        return det >> shift
+        det = det >> shift
+        return R(det) if uncapped_product else det
