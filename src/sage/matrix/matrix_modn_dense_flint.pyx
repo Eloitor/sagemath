@@ -1208,6 +1208,15 @@ cdef class Matrix_modn_dense_flint(Matrix_dense):
             [0 1 4]
             [0 0 5]
             [0 0 0]
+
+        Keep the transformation even when the requested backend only
+        computes the echelon form::
+
+            sage: A = matrix(GF(5), [[2, 4]], implementation='flint')
+            sage: B = copy(A)
+            sage: T = B.echelonize(algorithm='linbox', transformation=True)
+            sage: T*A == B
+            True
         """
         self.check_mutability()
         self.clear_cache()
@@ -1226,8 +1235,10 @@ cdef class Matrix_modn_dense_flint(Matrix_dense):
                 algorithm = "flint"
         if algorithm not in ["flint", "linbox"]:
             raise ValueError("Unknown algorithm '%s'" % algorithm)
+        # The LinBox path does not compute a transformation matrix.
+        if transformation:
+            algorithm = "flint"
         if algorithm == "linbox":
-            transformation = False
             E = self._change_implementation("linbox").echelon_form(algorithm="linbox_noefd")._change_implementation("flint")
             nmod_mat_set(self._matrix, E._matrix)
         elif self._parent._base.is_field():
