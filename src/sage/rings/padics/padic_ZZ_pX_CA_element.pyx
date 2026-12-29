@@ -256,6 +256,14 @@ cdef class pAdicZZpXCAElement(pAdicZZpXElement):
             sage: W.<a> = R.extension(a^2 + 1)
             sage: W(W.residue_field().zero())
             O(3)
+
+        A modulus of `3^2` gives four digits in a ramified quadratic extension::
+
+            sage: A.<t> = ZpCA(3, 6).extension(polygen(ZZ)^2 - 3)
+            sage: A(Mod(3, 9)), A(ntl.ZZ_p(3, 9))
+            (t^2 + O(t^4), t^2 + O(t^4))
+            sage: A(Mod(1, 27), 5), A(Mod(0, 9))
+            (1 + O(t^5), O(t^4))
         """
         pAdicZZpXElement.__init__(self, parent)
         cdef long aprec, rprec, ctx_prec
@@ -339,6 +347,7 @@ cdef class pAdicZZpXCAElement(pAdicZZpXElement):
             if mpz_cmp_ui(tmp, 1) == 0:
                 mpz_clear(tmp)
                 x = x.lift()
+                ctx_prec *= self.prime_pow.e
                 if ctx_prec < aprec:
                     aprec = ctx_prec
             else:
@@ -351,6 +360,7 @@ cdef class pAdicZZpXCAElement(pAdicZZpXElement):
                 tmp_Int = PY_NEW(Integer)
                 ZZ_to_mpz(tmp_Int.value, &(<ntl_ZZ>x).x)
                 x = tmp_Int
+                ctx_prec *= self.prime_pow.e
                 if ctx_prec < aprec:
                     aprec = ctx_prec
             else:
