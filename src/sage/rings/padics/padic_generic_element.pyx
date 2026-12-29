@@ -707,6 +707,16 @@ cdef class pAdicGenericElement(LocalGenericElement):
 
         - Xavier Caruso (2018-08): extend to any p-adic rings and fields
           and implement several algorithms.
+
+        The precision of the constant coefficient may exceed the cutoff::
+
+            sage: L.<t> = Qp(3, 8).extension(polygen(ZZ)^3 - 3)
+            sage: L(0, 1).artin_hasse_exp(algorithm='series')
+            1 + O(t)
+            sage: t.artin_hasse_exp(1, algorithm='newton')
+            1 + O(t)
+            sage: t.artin_hasse_exp(1) == t.artin_hasse_exp()
+            True
         """
         if self.valuation() < 1:
             raise ValueError("Artin-Hasse exponential does not converge on this input")
@@ -734,7 +744,7 @@ cdef class pAdicGenericElement(LocalGenericElement):
             ans = self._AHE_newton(prec)
         else:
             raise ValueError("Algorithm must be 'direct', 'series', 'newton' or None")
-        return ans
+        return ans.add_bigoh(prec)
 
     def _AHE_direct(self, prec, exp_algorithm=None):
         r"""
