@@ -2115,11 +2115,23 @@ cdef class pAdicGenericElement(LocalGenericElement):
             True
             sage: B(2).is_prime()
             False
+
+        A prime element of a discrete valuation ring has valuation one::
+
+            sage: R.<t> = ZpCR(3, 8).extension(polygen(ZZ)^2 - 3)
+            sage: R(0, 2).is_prime(), R.zero().is_prime(), t.is_prime()
+            (False, False, True)
+            sage: R(0, 1).is_prime()
+            Traceback (most recent call last):
+            ...
+            PrecisionError: not enough precision to decide primality
+            sage: R.fraction_field().zero().is_prime()
+            False
         """
-        if self.is_zero():
-            return True
-        if self.parent().is_field():
+        if self.parent().is_field() or self.valuation() > 1:
             return False
+        if self.is_zero():
+            raise PrecisionError("not enough precision to decide primality")
         return self.valuation() == 1
 
     def rational_reconstruction(self):
