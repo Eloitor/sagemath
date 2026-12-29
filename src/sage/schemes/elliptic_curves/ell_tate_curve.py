@@ -331,17 +331,25 @@ class TateCurve(SageObject):
             Traceback (most recent call last):
             ...
             ValueError: requested more precision than the precision of u
+
+        TESTS::
+
+            sage: T = EllipticCurve('11a1').tate_curve(11)
+            sage: q = T.parameter(8)
+            sage: T.parametrisation_onto_tate_curve(q).is_zero()
+            True
+            sage: all(T.parametrisation_onto_tate_curve(q^i).is_zero() for i in (-1, 0, 2))
+            True
         """
         if prec is None:
             prec = getattr(u, "precision_relative", lambda: 20)()
         u = Qp(self._p, prec)(u)
         if prec > u.precision_relative():
             raise ValueError("requested more precision than the precision of u")
-        if u == 1:
-            return self.curve(prec=prec)(0)
-
         q = self.parameter(prec=prec)
         un = u * q ** (-(u.valuation() // q.valuation()))
+        if un == 1:
+            return self.curve(prec=prec)(0)
 
         precn = (prec // q.valuation()) + 4
 
