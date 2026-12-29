@@ -253,12 +253,18 @@ class Cusp(Element):
         """
         EXAMPLES::
 
-            sage: hash(Cusp(1/3)) == hash((1,3))
+            sage: hash(Cusp(1/3)) == hash(1/3)
             True
-            sage: hash(Cusp(oo)) == hash((1,0))
+            sage: hash(Cusp(oo)) == hash(oo)
             True
+
+        A cusp and its rational value must behave as a single key::
+
+            sage: c = Cusp(1/3)
+            sage: c == 1/3, len({c: 0, 1/3: 1})
+            (True, 1)
         """
-        return hash((self.__a, self.__b))
+        return hash(self._rational_() if self.__b else Infinity)
 
     def _richcmp_(self, other, op):
         """

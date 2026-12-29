@@ -903,8 +903,7 @@ class GammaH_class(CongruenceSubgroup):
             sage: GammaH(24, [13,17])._find_cusps() == GammaH(24,[13,17]).cusps(algorithm='modsym')
             True
         """
-        s = []
-        hashes = []
+        s = set()
         N = self.level()
 
         for d in range(1, 1 + N):
@@ -915,11 +914,7 @@ class GammaH_class(CongruenceSubgroup):
                     continue
                 while gcd(a, d) != 1:
                     a += w
-                c = self.reduce_cusp(Cusp(a, d))
-                h = hash(c)
-                if h not in hashes:
-                    hashes.append(h)
-                    s.append(c)
+                s.add(self.reduce_cusp(Cusp(a, d)))
         return sorted(s)
 
     def _contains_sl2(self, a, b, c, d) -> bool:
