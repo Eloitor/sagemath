@@ -2779,6 +2779,18 @@ cdef class pAdicZZpXCRElement(pAdicZZpXElement):
             sage: w = u - v^2
             sage: w.expansion(4)
             0
+
+        A slice uses the same lifts as the individual digits::
+
+            sage: L.<t> = Qp(3, 8).extension(polygen(ZZ)^2 - 3)
+            sage: z = L(2)
+            sage: z.expansion(slice(0, 4, 3), lift_mode='smallest') == -1
+            True
+            sage: z.expansion(slice(0, 4, 3)) == 2
+            True
+            sage: A.<s> = ZpCA(3, 8).extension(polygen(ZZ)^2 - 3)
+            sage: A(2).expansion(slice(0, 4, 3), lift_mode='teichmuller') == -1
+            True
         """
         self._normalize()
         if lift_mode == 'teichmuller':
@@ -2788,7 +2800,7 @@ cdef class pAdicZZpXCRElement(pAdicZZpXElement):
         else:
             zero = Integer(0)
         if isinstance(n, slice):
-            return self.slice(n.start, n.stop, n.step)
+            return self.slice(n.start, n.stop, n.step, lift_mode=lift_mode)
         elif n is not None:
             if self._is_exact_zero() or n < self.ordp:
                 return zero

@@ -1349,7 +1349,7 @@ cdef class pAdicZZpXFMElement(pAdicZZpXElement):
             zero = Integer(0)
         ordp = self.valuation()
         if isinstance(n, slice):
-            return self.slice(n.start, n.stop, n.step)
+            return self.slice(n.start, n.stop, n.step, lift_mode=lift_mode)
         elif n is not None:
             if self.is_zero() or n >= self.prime_pow.ram_prec_cap or n < ordp:
                 return zero
