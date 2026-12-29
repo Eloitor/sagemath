@@ -5282,6 +5282,14 @@ def normalize_basis_at_p(e, p, B=QuaternionAlgebraElement_abstract.pair):
         sage: V = QQ**4
         sage: V.span([V(x.coefficient_tuple()) for x, _ in e_norm]).dimension()
         4
+
+    The same pairing must be used on each orthogonal complement::
+
+        sage: from sage.algebras.quatalg.quaternion_algebra import normalize_basis_at_p
+        sage: B = QuaternionAlgebra(-1, -1)
+        sage: pairing = lambda x, y: 3*x.pair(y)
+        sage: [v for x, v in normalize_basis_at_p(list(B.basis()), 3, pairing)]
+        [1, 1, 1, 1]
     """
     N = len(e)
     if N == 0:
@@ -5313,7 +5321,7 @@ def normalize_basis_at_p(e, p, B=QuaternionAlgebraElement_abstract.pair):
             e[l] = e[l] - B(e[l], f0) / c * f0
 
         # Recursively normalize remaining vectors
-        f = normalize_basis_at_p(e[1:], p)
+        f = normalize_basis_at_p(e[1:], p, B)
         f.insert(0, (f0, min_v - valuation(p, 2)))
         return f
 
@@ -5345,7 +5353,7 @@ def normalize_basis_at_p(e, p, B=QuaternionAlgebraElement_abstract.pair):
     e[2:N] = [e[l] + tu[l-2][0]/d * f0 + tu[l-2][1]/d * f1 for l in range(2, N)]
 
     # Recursively normalize remaining vectors
-    f = normalize_basis_at_p(e[2:N], p)
+    f = normalize_basis_at_p(e[2:N], p, B)
     return [(f0, min_v), (f1, min_v)] + f
 
 
