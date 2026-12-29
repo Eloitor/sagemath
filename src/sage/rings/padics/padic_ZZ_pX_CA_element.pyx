@@ -1911,6 +1911,20 @@ cdef class pAdicZZpXCAElement(pAdicZZpXElement):
             sage: L.<a> = K.extension(a^2 - 3)
             sage: a.residue()
             0
+
+        A zero ball only determines digits below its precision::
+
+            sage: B.<t> = ZpCA(3, 8).extension(polygen(ZZ)^2 - 3)
+            sage: B(0, 3).expansion(2)
+            0
+            sage: B(0, 3).expansion(3)
+            Traceback (most recent call last):
+            ...
+            PrecisionError
+            sage: B(0, 3).expansion(4, lift_mode='teichmuller')
+            Traceback (most recent call last):
+            ...
+            PrecisionError
         """
         if lift_mode == 'teichmuller':
             zero = self.parent()(0)
@@ -1922,10 +1936,10 @@ cdef class pAdicZZpXCAElement(pAdicZZpXElement):
         if isinstance(n, slice):
             return self.slice(n.start, n.stop, n.step)
         elif n is not None:
-            if self.is_zero() or n < ordp:
-                return zero
-            elif n >= self.absprec:
+            if n >= self.absprec:
                 raise PrecisionError
+            if n < ordp:
+                return zero
         if self.is_zero():
             return []
         if lift_mode == 'simple':
