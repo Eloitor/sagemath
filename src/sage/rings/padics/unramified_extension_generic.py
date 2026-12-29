@@ -23,6 +23,7 @@ AUTHORS:
 from .padic_extension_generic import pAdicExtensionGeneric
 from sage.rings.finite_rings.finite_field_constructor import GF
 from sage.misc.cachefunc import cached_method
+from sage.rings.integer_ring import ZZ
 
 
 class UnramifiedExtensionGeneric(pAdicExtensionGeneric):
@@ -324,7 +325,18 @@ class UnramifiedExtensionGeneric(pAdicExtensionGeneric):
             True
             sage: R.has_root_of_unity(11)
             False
+
+        Native Python integers are also accepted::
+
+            sage: K.<a> = Qq(9)
+            sage: K.has_root_of_unity(int(8))
+            True
+            sage: K.base_ring().has_root_of_unity(int(8))
+            False
+            sage: Zp(2).has_root_of_unity(int(2))
+            True
         """
+        n = ZZ(n)
         if self.prime() == 2:
             return n.divides(2 * (self.residue_class_field().order() - 1))
         return n.divides(self.residue_class_field().order() - 1)

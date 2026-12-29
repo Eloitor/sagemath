@@ -353,6 +353,7 @@ class pAdicBaseGeneric(pAdicGeneric):
             sage: R.has_root_of_unity(11)
             False
         """
+        n = ZZ(n)
         if (self.prime() == 2):
             return n.divides(2)
         return n.divides(self.prime() - 1)
