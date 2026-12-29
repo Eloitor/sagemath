@@ -1508,6 +1508,16 @@ class Polynomial_generic_cdv(Polynomial_generic_domain):
              (2^2 + O(2^12), 2),
              (2 + O(2^11), 2),
              (1 + O(2^10), 2)]
+
+        The only root of a linear polynomial may lie outside the integer ring::
+
+            sage: R.<t> = Zp(3, 5)[]
+            sage: (3*t - 1).roots(algorithm='sage')
+            []
+            sage: (3*t - 1).roots(Qp(3, 5), algorithm='sage')
+            [(3^-1 + O(3^4), 1)]
+            sage: (3*t - 3).roots(algorithm='sage')
+            [(1 + O(3^5), 1)]
         """
         from sage.rings.polynomial.polynomial_ring_constructor import PolynomialRing
         K = self.base_ring()
@@ -1518,7 +1528,8 @@ class Polynomial_generic_cdv(Polynomial_generic_domain):
         if self.degree() == 0:
             return []
         if self.degree() == 1:
-            return [(-self[0] / self[1], 1)]
+            root = -self[0] / self[1]
+            return [] if root.valuation() < minval else [(root, 1)]
 
         # We consider the case where zero is a (possibly multiple) root
         i = 0
