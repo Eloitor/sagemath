@@ -3932,7 +3932,6 @@ class QuaternionFractionalIdeal_rational(QuaternionFractionalIdeal):
         """
         return hash(self.gens())
 
-    @cached_method
     def basis_matrix(self):
         r"""
         Return basis matrix `M` in Hermite normal form for ``self`` as a
@@ -3952,6 +3951,25 @@ class QuaternionFractionalIdeal_rational(QuaternionFractionalIdeal):
             [  0   1   0   0]
             [  0   0 1/2 1/2]
             [  0   0   0   1]
+
+        TESTS::
+
+            sage: B = QuaternionAlgebra(-1, -1)
+            sage: i, j, k = B.gens()
+            sage: O = B.quaternion_order([1, i, j, k])
+            sage: I = O.unit_ideal()
+            sage: T = I.basis_matrix()
+            sage: T[0,0] = 2
+            sage: 1 in I
+            True
+        """
+        from copy import copy
+        return copy(self._basis_matrix())
+
+    @cached_method
+    def _basis_matrix(self):
+        """
+        Return the internal Hermite basis matrix.
         """
         B = quaternion_algebra_cython.rational_matrix_from_rational_quaternions(self.gens())
         C, d = B._clear_denom()
