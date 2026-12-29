@@ -1286,6 +1286,12 @@ class pAdicGeneric(LocalGeneric):
             sage: zeta == R.teichmuller(2)
             True
 
+        The order can also be a Python integer::
+
+            sage: K.<a> = Qq(4, 6)
+            sage: len(K.roots_of_unity(int(6)))
+            6
+
         Now we consider an example with non trivial ``p``-th roots of unity::
 
             sage: W = Zp(3, 2)
@@ -1317,6 +1323,8 @@ class pAdicGeneric(LocalGeneric):
             qthzeta, s, _ = self._primitive_qth_root_of_unity(Infinity)
             m = c - 1
         else:
+            if isinstance(n, int):
+                n = Integer(n)
             qthzeta, s, _ = self._primitive_qth_root_of_unity(n.valuation(p))
             m = n.gcd(c - 1)
         qthzeta = self(qthzeta)
