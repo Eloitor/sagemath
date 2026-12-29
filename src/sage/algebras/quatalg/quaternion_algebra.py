@@ -1399,7 +1399,6 @@ class QuaternionAlgebra_ab(QuaternionAlgebra_abstract):
         return len(E) == F.degree() and all(F.hilbert_symbol(self._a, self._b, e) == -1
                                             for e in E)
 
-    @cached_method
     def ramified_places(self, inf=True):
         r"""
         Return the places of the base number field at which this
@@ -1491,9 +1490,27 @@ class QuaternionAlgebra_ab(QuaternionAlgebra_abstract):
             Traceback (most recent call last):
             ...
             ValueError: base field must be rational numbers or a number field
+
+        TESTS::
+
+            sage: B = QuaternionAlgebra(-1, -13, names='r,s,t')
+            sage: primes_ram = B.ramified_primes()
+            sage: primes_ram.clear()
+            sage: B.ramified_primes(), B.discriminant()
+            ([2], 2)
         """
         if not isinstance(inf, bool):
             raise TypeError("inf must be a truth value")
+        places = self._ramified_places(inf)
+        if inf:
+            return places[0][:], places[1][:]
+        return places[:]
+
+    @cached_method
+    def _ramified_places(self, inf):
+        """
+        Compute the lists of ramified places for internal use.
+        """
 
         F = self.base_ring()
         a = self._a
@@ -1541,7 +1558,6 @@ class QuaternionAlgebra_ab(QuaternionAlgebra_abstract):
         # At this point the infinite ramified places also need to be computed
         return ram_fin, [e for e in F.embeddings(AA) if F.hilbert_symbol(a, b, e) == -1]
 
-    @cached_method
     def ramified_primes(self):
         r"""
         Return the (finite) primes of the base number field at
