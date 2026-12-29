@@ -89,7 +89,8 @@ class Polynomial_padic(Polynomial):
 
         OUTPUT:
 
-        If this is the zero polynomial, return the constant coefficient.
+        If the polynomial is indistinguishable from zero, return a zero
+        with the least absolute precision among its coefficients.
         Otherwise, since the content is only defined up to a unit, return the
         content as `\pi^k` with maximal precision where `k` is the minimal
         valuation of any of the coefficients.
@@ -138,9 +139,25 @@ class Polynomial_padic(Polynomial):
             sage: f = 13*t^3 + K(0,1)*t
             sage: f.content()
             13 + O(13^8)
+
+        The linear coefficient could equal 9::
+
+            sage: K = Qp(3, 5)
+            sage: R.<t> = K[]
+            sage: R([0, K(0, 2)]).content()
+            O(3^2)
+
+        The least coefficient valuation is bounded below by one in either order::
+
+            sage: K = Qp(3, 5)
+            sage: R.<t> = K[]
+            sage: v = [K(0, 3), K(0, 1)]
+            sage: R(v).content(), R(v[::-1]).content()
+            (O(3), O(3))
         """
         if self.is_zero():
-            return self[0]
+            return min(self.list(copy=False), key=lambda c: c.valuation(),
+                       default=self.base_ring().zero())
         return self.base_ring()(self.base_ring().prime_pow(min([x.valuation() for x in self.coefficients(sparse=False)])))
 
     def factor(self):
