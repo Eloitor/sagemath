@@ -1049,10 +1049,25 @@ class OverconvergentModularFormsSpace(Module):
             [    0    24    32     0]
             [    0    64  1152  3072]
             [    0     0  4608 61440]
+
+        TESTS::
+
+            sage: M = OverconvergentModularForms(3, 0, 1/2, prec=6)
+            sage: M.hecke_matrix(1, 4).is_one()
+            True
+            sage: M.hecke_matrix(2, 3) == OverconvergentModularForms(3, 0, 1/2).hecke_matrix(2, 3)
+            True
+            sage: M.hecke_matrix(2, 4)
+            Traceback (most recent call last):
+            ...
+            ValueError: n is too large
         """
         if exact_arith and not self.base_ring().is_exact():
             return self.change_ring(QQ).hecke_matrix(m, n, use_recurrence, side=side)
 
+        # Coefficients through q^(n-1) of T_m need input through q^(m*(n-1)).
+        if not use_recurrence and m * (n - 1) >= self.prec():
+            raise ValueError("n is too large")
         M = MatrixSpace(self.base_ring(), n)
         mat = M(0)
         for j in range(min(n, self.prime())):
@@ -1092,8 +1107,6 @@ class OverconvergentModularFormsSpace(Module):
                             mat[i, j] = mat[i, j] + mat[i-u-1, j-v-1]*self.recurrence_matrix()[u, v]
 
         else:
-            if n * self.prime() > self.prec():
-                raise ValueError("n is too large")
             for j in range(self.prime(), n):
                 l = self._convert_to_basis(self.hecke_operator(self._basis_cache[j], m))
                 for i in range(n):
