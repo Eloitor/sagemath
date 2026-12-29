@@ -914,8 +914,15 @@ cdef class PuiseuxSeries(AlgebraElement):
             x^(-2/3) + 4*x^(8/3)
             sage: q == p.add_bigoh(5)
             True
+
+        The exponent one half is strictly below three quarters::
+
+            sage: P.<x> = PuiseuxSeriesRing(QQ)
+            sage: (x^(1/2) + x).truncate(3/4)
+            x^(1/2)
         """
-        l = self._l.truncate(r * self._e)
+        # For integral n, n < e*r is equivalent to n < ceil(e*r).
+        l = self._l.truncate((QQ(r) * self._e).ceil())
         return PuiseuxSeries(self._parent, l, self._e)
 
     def prec(self):
