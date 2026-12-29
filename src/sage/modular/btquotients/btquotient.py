@@ -656,14 +656,22 @@ class BruhatTitsTree(SageObject, UniqueRepresentation):
             [0 1]  [3 0]  [0 1]  [0 1]
             [3 0], [0 1], [3 1], [3 2]
             ]
+
+        Removing an edge from a local list leaves the tree unchanged::
+
+            sage: E = T.edges_leaving_origin()
+            sage: _ = E.pop()
+            sage: len(T.get_balls(level=0))
+            4
         """
         try:
-            return self._edges_leaving_origin
+            edges = self._edges_leaving_origin
         except AttributeError:
             p = self._p
-            self._edges_leaving_origin = [self.edge(self._Mat_22([0, -1, p, 0]))]
-            self._edges_leaving_origin.extend(self.edge(self._Mat_22([p, i, 0, 1])) for i in range(p))
-            return self._edges_leaving_origin
+            edges = [self.edge(self._Mat_22([0, -1, p, 0]))]
+            edges.extend(self.edge(self._Mat_22([p, i, 0, 1])) for i in range(p))
+            self._edges_leaving_origin = edges
+        return edges.copy()
 
     def edge_between_vertices(self, v1, v2, normalized=False):
         r"""
