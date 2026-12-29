@@ -727,6 +727,18 @@ class ArbitraryWeight(WeightCharacter):
             0
             sage: kappa(2 + 2*23 + 11*23^2 + O(23^3))
             16 + 7*23 + O(23^3)
+
+        TESTS::
+
+            sage: k = pAdicWeightSpace(2)(Qp(2)(5), 1, algebraic=False)
+            sage: k(-1) == -1, k.is_even(), k(3) == 3
+            (True, False, True)
+            sage: k(5) == 5
+            True
+            sage: k(Qp(2)(1, 1))
+            Traceback (most recent call last):
+            ...
+            sage.rings.padics.precision_error.PrecisionError: need a unit known modulo 4
         """
         from sage.misc.verbose import verbose
 
@@ -735,7 +747,13 @@ class ArbitraryWeight(WeightCharacter):
         if x.valuation() != 0:
             return 0
 
-        teich = x.parent().teichmuller(x, x.precision_absolute())
+        if self._p == 2:
+            # The torsion projection on Z_2^* is determined modulo 4.
+            if x.precision_absolute() < 2:
+                raise PrecisionError("need a unit known modulo 4")
+            teich = 1 if x % 4 == 1 else -1
+        else:
+            teich = x.parent().teichmuller(x, x.precision_absolute())
         xx = x / teich
         if (xx - 1).valuation() <= 0:
             raise ArithmeticError
