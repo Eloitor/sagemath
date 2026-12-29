@@ -1250,6 +1250,18 @@ class pAdicLseriesSupersingular(pAdicLseries):
             sage: lp = E.padic_lseries(2)
             sage: lp.series(10)
             O(alpha^-3) + (alpha^-4 + O(alpha^-3))*T + (alpha^-4 + O(alpha^-3))*T^2 + (alpha^-5 + alpha^-4 + O(alpha^-3))*T^3 + (alpha^-4 + O(alpha^-3))*T^4 + O(T^5)
+
+        TESTS::
+
+            sage: # needs eclib
+            sage: L = EllipticCurve('11a1').padic_lseries(19)
+            sage: L.series(1, prec=2).prec()
+            1
+            sage: L.series(1, prec=2) == L.series(1, prec=1)
+            True
+            sage: L = EllipticCurve('11a1').padic_lseries(2)
+            sage: [L.series(n, prec=5).prec() for n in (2, 3, 4)]
+            [1, 2, 4]
         """
         n = ZZ(n)
         if n < 1:
@@ -1278,6 +1290,9 @@ class pAdicLseriesSupersingular(pAdicLseries):
 
         p = self._p
         eta = ZZ(eta) % (p - 1) if p != 2 else ZZ(eta) % 2
+        # The principal unit quotient is cyclic of order p^(n-1),
+        # or 2^(n-2) for the generator 5 at p = 2.
+        prec = min(p**(n - 2 if p == 2 else n - 1), prec)
 
         if prec == 1:
             if eta == 0:
@@ -1296,7 +1311,6 @@ class pAdicLseriesSupersingular(pAdicLseries):
             bounds = self._prec_bounds(n,prec)
             alphaadic_prec = 20
         else:
-            prec = min(p**(n-1), prec)
             bounds = self._prec_bounds(n,prec)
             alphaadic_prec = max(bounds[1:]) + 5
 
