@@ -947,10 +947,9 @@ cdef class pAdicGenericElement(LocalGenericElement):
         # We iterate the Newton scheme: y_(n+1) = y_n * (b - log(y_n))
         curprec = startprec
         while curprec < prec:
-            if p == 2:
-                curprec = 2*curprec - e
-            else:
-                curprec = 2*curprec
+            # The p-th term of the logarithm can precede the quadratic
+            # term in valuation, even for an odd prime.
+            curprec = min(2 * curprec, p * curprec - e)
             y = y.lift_to_precision(min(prec,curprec))
             y *= b - y.log(algorithm=log_algorithm)
 
@@ -3059,25 +3058,34 @@ cdef class pAdicGenericElement(LocalGenericElement):
             sage: x = R(7*w)
             sage: x.exp(algorithm='newton')   # indirect doctest
             1 + w*7 + (4*w + 2)*7^2 + (w + 6)*7^3 + 5*7^4 + O(7^5)
+
+        Newton steps need not double precision in ramified fields::
+
+            sage: L.<t> = Qp(3, 8).extension(polygen(ZZ)^3 - 3)
+            sage: z = t^2
+            sage: z.exp(4, algorithm='newton')
+            1 + t^2 + 2*t^3 + O(t^4)
+            sage: z.artin_hasse_exp(4, algorithm='newton')
+            1 + t^2 + O(t^4)
+            sage: z.exp(16, algorithm='newton') == z.exp(16, algorithm='generic')
+            True
+            sage: z.artin_hasse_exp(16, algorithm='newton') == z.artin_hasse_exp(16, algorithm='series')
+            True
         """
         R = self.parent()
         e = R.absolute_e()
         a = R(1,aprec)
         l = R(0,aprec)
-        if R.prime() == 2:
-            trunc = e + 1
-            while trunc < aprec:
-                trunc = 2*trunc - e
-                b = (self-l).add_bigoh(trunc).lift_to_precision(aprec)
-                a *= 1+b
-                l += (1+b).log(aprec, algorithm=log_algorithm)
-        else:
-            trunc = 1
-            while trunc < aprec:
-                trunc = 2*trunc
-                b = (self-l).add_bigoh(trunc).lift_to_precision(aprec)
-                a *= 1+b
-                l += (1+b).log(aprec, algorithm=log_algorithm)
+        p = R.prime()
+        # The input is in the convergence disk. For a correction of
+        # valuation r there, log(1+b) - b has valuation at least
+        # min(2*r, p*r - e).
+        trunc = e // (p - 1) + 1
+        while trunc < aprec:
+            trunc = min(2 * trunc, p * trunc - e, aprec)
+            b = (self - l).add_bigoh(trunc).lift_to_precision(aprec)
+            a *= 1 + b
+            l += (1 + b).log(aprec=aprec, algorithm=log_algorithm)
         return a
 
     def exp(self, aprec=None, algorithm=None):
