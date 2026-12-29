@@ -241,6 +241,15 @@ class DirichletCharacter(MultiplicativeGroupElement):
             ...
             ValueError: values (= (4, 8, 8) modulo 16) must have
             additive orders dividing (2, 16, 2), respectively
+
+        Regression test::
+
+            sage: K = CyclotomicField(4)
+            sage: G = DirichletGroup(5, K, zeta=-1)
+            sage: G([K.gen()]).values_on_gens()
+            Traceback (most recent call last):
+            ...
+            ValueError: character values must lie in the specified subgroup
         """
         MultiplicativeGroupElement.__init__(self, parent)
         if check:
@@ -259,6 +268,13 @@ class DirichletCharacter(MultiplicativeGroupElement):
                 if R.is_exact() and any(u**v != 1 for u, v in zip(x, orders)):
                     raise ValueError("values (= {}) must have multiplicative orders dividing {}, respectively"
                                      .format(x, orders))
+                if R.is_exact() and parent._zeta is not None:
+                    if R.is_integral_domain():
+                        outside = any(u**parent.zeta_order() != 1 for u in x)
+                    else:
+                        outside = any(u not in parent._zeta_powers for u in x)
+                    if outside:
+                        raise ValueError("character values must lie in the specified subgroup")
                 self.values_on_gens.set_cache(x)
         elif isinstance(x, free_module_element.FreeModuleElement):
             self.element.set_cache(x)
