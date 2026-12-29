@@ -1321,6 +1321,8 @@ def Qq(q, prec=None, type='capped-rel', modulus=None, names=None,
         True
         sage: Qq(125.factor(), names='alpha') is R
         True
+        sage: Qq(int(125), names='alpha') is R
+        True
 
     Check that :issue:`18606` is resolved::
 
@@ -1331,7 +1333,7 @@ def Qq(q, prec=None, type='capped-rel', modulus=None, names=None,
         sage: K0 is K1
         True
     """
-    if isinstance(q, Element):
+    if isinstance(q, (int, Element)):
         F = Integer(q).factor()
         if len(F) != 1:
             raise ValueError("q must be a prime power")
