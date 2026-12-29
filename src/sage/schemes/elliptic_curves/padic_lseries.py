@@ -1250,6 +1250,13 @@ class pAdicLseriesSupersingular(pAdicLseries):
             sage: lp = E.padic_lseries(2)
             sage: lp.series(10)
             O(alpha^-3) + (alpha^-4 + O(alpha^-3))*T + (alpha^-4 + O(alpha^-3))*T^2 + (alpha^-5 + alpha^-4 + O(alpha^-3))*T^3 + (alpha^-4 + O(alpha^-3))*T^4 + O(T^5)
+
+        TESTS::
+
+            sage: # needs eclib
+            sage: L = EllipticCurve('11a1').padic_lseries(19)
+            sage: L.series(2, quadratic_twist=5, eta=18, prec=1) == L.series(2, quadratic_twist=5, prec=1)
+            True
         """
         n = ZZ(n)
         if n < 1:
@@ -1260,6 +1267,8 @@ class pAdicLseriesSupersingular(pAdicLseries):
             raise ValueError("Insufficient precision (%s)" % prec)
 
         # check if the conditions on quadratic_twist are satisfied
+        p = self._p
+        eta = ZZ(eta) % (p - 1) if p != 2 else ZZ(eta) % 2
         D = ZZ(quadratic_twist)
         if D != 1:
             if eta != 0:
@@ -1275,9 +1284,6 @@ class pAdicLseriesSupersingular(pAdicLseries):
                 for ell in prime_divisors(D):
                     if valuation(self._E.conductor(), ell) > valuation(D, ell):
                         raise ValueError("cannot twist a curve of conductor (=%s) by the quadratic twist (=%s)." % (self._E.conductor(), D))
-
-        p = self._p
-        eta = ZZ(eta) % (p - 1) if p != 2 else ZZ(eta) % 2
 
         if prec == 1:
             if eta == 0:
