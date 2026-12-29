@@ -152,6 +152,14 @@ class BoundarySpaceElement(hecke.HeckeModuleElement):
             [1/2]
             sage: x.coordinate_vector()
             (1, 0)
+
+        TESTS::
+
+            sage: B = ModularSymbols(11).boundary_space()
+            sage: x = B(Cusp(0))
+            sage: y = B(Cusp(oo))
+            sage: x == x + y - y, x == B(Cusp(0))
+            (True, True)
         """
         return self.__vec
 
@@ -168,6 +176,23 @@ class BoundarySpaceElement(hecke.HeckeModuleElement):
         """
         return repr_lincomb([('[' + repr(self.parent()._known_gens[i]) + ']', c)
                              for i, c in sorted(self.__x.items())])
+
+    def _richcmp_(self, other, op):
+        """
+        Compare in the current basis, which may have grown since creation.
+
+        EXAMPLES::
+
+            sage: B = ModularSymbols(17).boundary_space()
+            sage: x = B(Cusp(0))
+            sage: y = B(Cusp(oo))
+            sage: x == y
+            False
+        """
+        if not isinstance(other, BoundarySpaceElement):
+            return NotImplemented
+        V = self.parent().free_module()
+        return richcmp(V(self.__x), V(other.__x), op)
 
     # can't inherit arithmetic operations from HeckeModule, because basis
     # dimension might change!
