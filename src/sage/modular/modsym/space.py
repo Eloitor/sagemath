@@ -1458,15 +1458,25 @@ class ModularSymbolsSpace(HeckeModule_free_module):
             [1]
             sage: D[1].minus_submodule().star_eigenvalues()
             [-1]
+
+        TESTS::
+
+            sage: M = ModularSymbols(11, 2, base_ring=GF(2))
+            sage: M.star_eigenvalues(), ModularSymbols(1, 2).star_eigenvalues()
+            ([1], [])
         """
         try:
             return self.__star_eigenvalues
         except AttributeError:
             pass
-        if self.sign() != 0:
-            return [self.sign()]
-        M = self.star_involution().matrix()
+        if not self.dimension():
+            return []
         R = self.base_ring()
+        if self.sign() != 0:
+            return [R(self.sign())]
+        if R(1) == R(-1):
+            return [R(1)]
+        M = self.star_involution().matrix()
         if M == R(1):
             self.__star_eigenvalues = [R(1)]
         elif M == R(-1):
