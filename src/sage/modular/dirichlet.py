@@ -2148,13 +2148,29 @@ class DirichletCharacter(MultiplicativeGroupElement):
             one of these methods needs to be set for the other method to work properly,
             these caches have to be stored when pickling an instance of
             :class:`DirichletCharacter`.
+
+        TESTS::
+
+            sage: z = CC.zeta(10)
+            sage: G = DirichletGroup(11, CC, zeta=z^3, zeta_order=10)
+            sage: chi = G([z])
+            sage: chi.element()[0], abs(chi(2) - z) < 10^-12
+            (7, True)
+            sage: DirichletGroup(5, CC, zeta_order=1)([1]).element()
+            (0)
         """
         P = self.parent()
         M = P._module
         if isinstance(P.base_ring(), sage.rings.abc.ComplexField):
-            zeta = P.zeta()
-            zeta_argument = zeta.argument()
-            v = M([int(round(x.argument() / zeta_argument))
+            # Measure arguments in steps of 2*pi/n. The distinguished
+            # root may be any primitive root, and arguments wrap at pi.
+            n = P.zeta_order()
+            if n == 1:
+                return M.zero()
+            angle = P.zeta().argument()
+            step = 2 * angle.parent().pi() / n
+            inv = ZZ(round(angle / step)).inverse_mod(n)
+            v = M([inv * ZZ(round(x.argument() / step))
                    for x in self.values_on_gens()])
         else:
             dlog = P._zeta_dlog
