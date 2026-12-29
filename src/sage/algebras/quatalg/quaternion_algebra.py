@@ -4196,7 +4196,6 @@ class QuaternionFractionalIdeal_rational(QuaternionFractionalIdeal):
         self.__theta_series = theta
         return theta
 
-    @cached_method
     def gram_matrix(self):
         r"""
         Return the Gram matrix of this fractional ideal.
@@ -4212,7 +4211,22 @@ class QuaternionFractionalIdeal_rational(QuaternionFractionalIdeal):
             [   0 6400 4480 2880]
             [ 192 4480 3328 2112]
             [ 128 2880 2112 1408]
+
+        Changing the returned matrix must not affect the ideal norm::
+
+            sage: I = QuaternionAlgebra(2).maximal_order().unit_ideal()
+            sage: G = I.gram_matrix()
+            sage: G.rescale_row(0, 4)
+            sage: G.rescale_col(0, 4)
+            sage: I.norm()
+            1
         """
+        from copy import copy
+        return copy(self._gram_matrix())
+
+    @cached_method
+    def _gram_matrix(self):
+        r"""Return the cached Gram matrix used by :meth:`gram_matrix`."""
         A = self.gens()
         two = QQ(2)
         m = [two * a.pair(b) for b in A for a in A]
