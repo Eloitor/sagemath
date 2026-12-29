@@ -572,11 +572,20 @@ class ArithmeticSubgroup_Permutation_class(ArithmeticSubgroup):
 
             sage: G1 = ArithmeticSubgroup_Permutation(S2='(1,2)(3,4)(5,6)',S3='(1,2,3)(4,5,6)')
             sage: G2 = ArithmeticSubgroup_Permutation(S2='(1,2)(3,4)(5,6)',S3='(1,5,6)(4,2,3)')
-            sage: hash(G1) == hash(G2)
-            False
+            sage: len({G1, G2})
+            2
+
+        Equal subgroups must have the same hash across presentations::
+
+            sage: G = Gamma1(4)
+            sage: P = G.as_permutation_group()
+            sage: P == G, len({P, G})
+            (True, 1)
         """
-        return hash((tuple(self.relabel(inplace=False)._S2),
-                     tuple(self.relabel(inplace=False)._S3)))
+        # For a congruence subgroup the order of the translation
+        # on all cosets is its level. Use the full cycles here, since
+        # an irregular cusp has cycle length twice its width.
+        return hash((self.L().order(), self.index()))
 
     def _repr_(self) -> str:
         r"""
