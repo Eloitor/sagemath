@@ -11902,8 +11902,22 @@ class NumberField_cyclotomic(NumberField_absolute, sage.rings.abc.NumberField_cy
             sage: K.<z> = CyclotomicField(3)
             sage: K.next_split_prime(7)
             13
+
+        Every prime splits in the rational field::
+
+            sage: K = CyclotomicField(2)
+            sage: K.degree(), K.next_split_prime(1)
+            (1, 2)
+            sage: CyclotomicField(1).next_split_prime(2)
+            3
+            sage: CyclotomicField(1).previous_split_prime(7, exclude=[5])
+            3
+            sage: K.previous_split_prime(3)
+            2
         """
         n = self._n()
+        if n <= 2:
+            return next_prime(p)
         while True:
             p = next_prime(p)
             if p % n == 1:
@@ -11941,11 +11955,9 @@ class NumberField_cyclotomic(NumberField_absolute, sage.rings.abc.NumberField_cy
             2
         """
         n = self._n()
-        if n == 1:
-            return previous_prime(p)
         while True:
             p = previous_prime(p)
-            if p % n == 1 and (exclude is None or all(d % p != 0 for d in exclude)):
+            if (n <= 2 or p % n == 1) and (exclude is None or all(d % p != 0 for d in exclude)):
                 return p
 
     @cached_method
