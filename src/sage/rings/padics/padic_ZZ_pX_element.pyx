@@ -410,12 +410,22 @@ cdef class pAdicZZpXElement(pAdicExtElement):
             4*7^2 + 7^3 + O(7^22)
             sage: b*b.frobenius()
             4*7^2 + 7^3 + O(7^22)
+
+        Specifying the ground ring gives the same result as omitting it::
+
+            sage: K.<a> = Qp(3, 6).extension(polygen(ZZ)^2 - 3)
+            sage: b = 1 + a
+            sage: b.norm(K.base_ring()) == b.norm()
+            True
+            sage: b.trace(K.base_ring()) == b.trace()
+            True
+            sage: b.norm(K) is b and b.trace(K) is b
+            True
         """
-        if base is not None:
-            if base is self.parent():
-                return self
-            else:
-                raise NotImplementedError
+        if base is self.parent():
+            return self
+        if base is not None and base is not self.parent().ground_ring():
+            raise NotImplementedError
         if self._is_exact_zero():
             return self.parent().ground_ring()(0)
         elif self._is_inexact_zero():
@@ -492,11 +502,10 @@ cdef class pAdicZZpXElement(pAdicExtElement):
             sage: L(0, 20).trace()
             O(2^10)
         """
-        if base is not None:
-            if base is self.parent():
-                return self
-            else:
-                raise NotImplementedError
+        if base is self.parent():
+            return self
+        if base is not None and base is not self.parent().ground_ring():
+            raise NotImplementedError
         if self._is_exact_zero():
             return self.parent().ground_ring()(0)
         elif self._is_inexact_zero():

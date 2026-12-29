@@ -1078,12 +1078,22 @@ cdef class pAdicZZpXFMElement(pAdicZZpXElement):
             1 + 5^2 + O(5^5)
             sage: ((1+2*w)).norm()^5
             1 + 5^2 + O(5^5)
+
+        Specifying the ground ring gives the same result as omitting it::
+
+            sage: K.<a> = ZpFM(3, 6).extension(polygen(ZZ)^2 - 3)
+            sage: b = 1 + a
+            sage: b.norm(K.base_ring()) == b.norm()
+            True
+            sage: b.trace(K.base_ring()) == b.trace()
+            True
+            sage: b.norm(K) is b and b.trace(K) is b
+            True
         """
-        if base is not None:
-            if base is self.parent():
-                return self
-            else:
-                raise NotImplementedError
+        if base is self.parent():
+            return self
+        if base is not None and base is not self.parent().ground_ring():
+            raise NotImplementedError
         if self._is_exact_zero():
             return self.parent().ground_ring()(0)
         elif self._is_inexact_zero():
@@ -1115,11 +1125,10 @@ cdef class pAdicZZpXFMElement(pAdicZZpXElement):
             sage: (a+b).trace()
             4*5 + 5^2 + 5^3 + 2*5^4 + O(5^5)
         """
-        if base is not None:
-            if base is self.parent():
-                return self
-            else:
-                raise NotImplementedError
+        if base is self.parent():
+            return self
+        if base is not None and base is not self.parent().ground_ring():
+            raise NotImplementedError
         if self._is_exact_zero():
             return self.parent().ground_ring()(0)
         elif self._is_inexact_zero():

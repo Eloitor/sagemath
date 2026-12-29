@@ -147,12 +147,22 @@ def norm_unram(self, base=None):
         sage: R.<a> = Zq(4)
         sage: (a - a).norm()
         O(2^20)
+
+    Specifying the ground ring gives the same result as omitting it::
+
+        sage: K.<a> = Qq(9, 6)
+        sage: b = 1 + a
+        sage: b.norm(K.base_ring()) == b.norm()
+        True
+        sage: b.trace(K.base_ring()) == b.trace()
+        True
+        sage: b.norm(K) is b and b.trace(K) is b
+        True
     """
-    if base is not None:
-        if base is self.parent():
-            return self
-        else:
-            raise NotImplementedError
+    if base is self.parent():
+        return self
+    if base is not None and base is not self.parent().ground_ring():
+        raise NotImplementedError
     if self._is_exact_zero():
         return self.parent().ground_ring()(0)
     elif self._is_inexact_zero():
@@ -226,11 +236,10 @@ def trace_unram(self, base=None):
         sage: (a - a).trace()
         O(2^20)
     """
-    if base is not None:
-        if base is self.parent():
-            return self
-        else:
-            raise NotImplementedError
+    if base is self.parent():
+        return self
+    if base is not None and base is not self.parent().ground_ring():
+        raise NotImplementedError
     if self._is_exact_zero():
         return self.parent().ground_ring()(0)
     elif self._is_inexact_zero():
