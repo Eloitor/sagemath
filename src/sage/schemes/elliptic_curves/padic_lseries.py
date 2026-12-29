@@ -1432,19 +1432,19 @@ class pAdicLseriesSupersingular(pAdicLseries):
             4*alpha^2 + alpha^4 + O(alpha^42)
             sage: lp._poly(a)
             [5 + O(5^21), O(5^21)]
-        """
-        # this should be implemented in elements of Eisenstein rings at some point trac 20248
 
-        if a.is_zero():
-            return [0, 0]
-        v, k = a._ntl_rep_abs()
-        K = a.base_ring()
-        pi = K.uniformiser()
-        v0 = K(v[0]._sage_()) * pi**k
-        v1 = K(v[1]._sage_()) * pi**k
-        alpha = a.parent().gen()
-        assert v0 + v1 * alpha == a
-        return [v0, v1]
+        TESTS::
+
+            sage: # needs eclib
+            sage: L = EllipticCurve('37a1').padic_lseries(3)
+            sage: a = L.alpha(6)
+            sage: L._poly((1 + a).add_bigoh(3))
+            [1 + O(3^2), 1 + O(3)]
+            sage: L._poly((a^3).add_bigoh(3))
+            [O(3^2), O(3)]
+        """
+        # Keep the error term on both coordinates, including zero balls.
+        return a._polynomial_list(pad=True)
 
     def Dp_valued_series(self, n=3, quadratic_twist=+1, prec=5):
         r"""
