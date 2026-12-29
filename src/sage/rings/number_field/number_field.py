@@ -6714,6 +6714,13 @@ class NumberField_generic(WithEqualityById, number_field_base.NumberField):
             [  0.00000000000000000000000000000000000000    46721.539331563218381658483353092335550   -11488.910026551724275122749703614966768   -418.12718083977141198754424579680468382]
             [  -1.9999999999999999999999999999999999037   -11488.910026551724275122749703614966768  5.5658915310500611768713076521847709187e8  1.4179092271494070050433368847682152174e8]
             [ -0.99999999999999999999999999999999383702   -418.12718083977141198754424579680468382  1.4179092271494070050433368847682152174e8 1.3665897267919181137884111201405279175e12]
+
+        Repeated calls with the default precision reuse the cached matrix::
+
+            sage: K = QuadraticField(-1, 'w')
+            sage: G = K.reduced_gram_matrix()
+            sage: K.reduced_gram_matrix() == G
+            True
         """
         if self.is_totally_real():
             try:
@@ -6721,8 +6728,10 @@ class NumberField_generic(WithEqualityById, number_field_base.NumberField):
             except AttributeError:
                 pass
         else:
+            # The default Minkowski embedding uses double precision.
+            requested_prec = 53 if prec is None else prec
             try:
-                if self.__reduced_gram_matrix_prec >= prec:
+                if self.__reduced_gram_matrix_prec >= requested_prec:
                     return self.__reduced_gram_matrix
             except AttributeError:
                 pass
@@ -6742,11 +6751,7 @@ class NumberField_generic(WithEqualityById, number_field_base.NumberField):
                                    for a in self.reduced_basis(prec=prec)]))
             A = M * T.transpose()
             self.__reduced_gram_matrix = A.transpose() * A
-            if prec is None:
-                # this is the default choice for minkowski_embedding
-                self.__reduced_gram_matrix_prec = 53
-            else:
-                self.__reduced_gram_matrix_prec = prec
+            self.__reduced_gram_matrix_prec = requested_prec
 
         return self.__reduced_gram_matrix
 
