@@ -605,7 +605,15 @@ cdef class PuiseuxSeries(AlgebraElement):
             sage: p = x^(-7/2) + 3 + 5*x^(1/2) - 7*x**3
             sage: hash(p) == xor(hash(p.laurent_part()), 2)  # indirect doctest
             True
+
+        The Laurent part already has the hash of the integer one::
+
+            sage: P.<x> = PuiseuxSeriesRing(QQ)
+            sage: P(1) == 1, 1 in {P(1)}
+            (True, True)
         """
+        if self._e == 1:
+            return hash(self._l)
         return hash(self._l) ^ self._e
 
     def __getitem__(self, r):
