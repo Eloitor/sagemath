@@ -1484,6 +1484,20 @@ cdef class LaurentPolynomial_univariate(LaurentPolynomial):
             1/2*t^2 - 1/2*t^3 - 1/2*t^4
             sage: f * (t^-2 + 1) + (1/2*t^4 + 1/2*t^3) * (t^-3 + 1)
             1
+
+        Multiplying the modulus by x gives x² + x + 1::
+
+            sage: L.<x> = LaurentPolynomialRing(QQ)
+            sage: m = x + 1 + x^(-1)
+            sage: b = x.inverse_mod(m)
+            sage: (x*b - 1).quo_rem(m)[1]
+            0
+
+        The inverse of x⁻¹ is x even before reduction::
+
+            sage: L.<x> = LaurentPolynomialRing(QQ)
+            sage: (x^(-1)).inverse_mod(x + x^(-1)) == x
+            True
         """
         from sage.rings.ideal import Ideal_generic
         if isinstance(m, Ideal_generic):
@@ -1491,7 +1505,7 @@ cdef class LaurentPolynomial_univariate(LaurentPolynomial):
             if len(v) > 1:
                 raise NotImplementedError("only inversion modulo principal ideals implemented")
             m = v[0]
-        if m.degree() == 1 and m[1].is_unit():
+        if m.degree() == 1 and m.valuation() == 0 and m[1].is_unit():
             # a(x) mod (x-r) = a(r)
             r = -m[0]
             if not m[1].is_one():
