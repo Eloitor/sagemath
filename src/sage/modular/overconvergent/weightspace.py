@@ -727,6 +727,12 @@ class ArbitraryWeight(WeightCharacter):
             0
             sage: kappa(2 + 2*23 + 11*23^2 + O(23^3))
             16 + 7*23 + O(23^3)
+
+        TESTS::
+
+            sage: k = pAdicWeightSpace(2)(Qp(2)(-5), 0, algebraic=False)
+            sage: [k(5^i) == (-5)^i for i in range(4)]
+            [True, True, True, True]
         """
         from sage.misc.verbose import verbose
 
@@ -744,7 +750,14 @@ class ArbitraryWeight(WeightCharacter):
         e = xx.log() / self.parent()._param.log()
         verbose("Exponent is %s" % e)
 
-        return teich**(self.t) * (self.w.log() * e).exp()
+        # On 1 + 2 Z_2 the logarithm forgets the sign of w.
+        sign = 1
+        if self._p == 2 and self.w.parent().absolute_degree() == 1:
+            if self.w.precision_absolute() < 2 or e.precision_absolute() < 1:
+                return self.w.add_bigoh(1)
+            if self.w % 4 == 3 and e % 2:
+                sign = -1
+        return teich**self.t * sign * (self.w.log() * e).exp()
 
     def teichmuller_type(self):
         r"""
