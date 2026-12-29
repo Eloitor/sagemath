@@ -384,6 +384,16 @@ cdef class PowerSeries_pari(PowerSeries):
             1 + a*x + a^2*x^2 + a^3*x^3 + a^4*x^4 + a^5*x^5 + a^6*x^6 + O(x^7)
             sage: h(x^2, a=3)
             1 + 3*x^2 + 4*x^4 + 2*x^6 + x^8 + 3*x^10 + 4*x^12 + O(x^14)
+
+        Every power of 1 + y has constant coefficient one::
+
+            sage: A.<x> = PowerSeriesRing(QQ, implementation='pari')
+            sage: S.<y> = QQ[]
+            sage: f = 1 + x + O(x^3)
+            sage: f(1 + y)
+            Traceback (most recent call last):
+            ...
+            ValueError: can only substitute elements of positive valuation
         """
         if len(kwds) >= 1:
             name = self._parent.variable_name()
@@ -432,6 +442,8 @@ cdef class PowerSeries_pari(PowerSeries):
             if a.valuation() <= 0:
                 raise ValueError("can only substitute elements of positive valuation")
         elif isinstance(Q, PolynomialRing_generic):
+            if a.valuation() <= 0:
+                raise ValueError("can only substitute elements of positive valuation")
             Q = Q.completion(Q.gen())
         elif Q.is_exact() and not a:
             pass
