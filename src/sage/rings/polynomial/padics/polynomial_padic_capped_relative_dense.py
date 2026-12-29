@@ -833,9 +833,18 @@ class Polynomial_padic_capped_relative_dense(Polynomial_generic_cdv, Polynomial_
             (1 + O(3^10))*T + 2 + O(3^10)
             sage: f.precision_absolute()
             [10, 10]
+
+        Coefficients outside the stored range are exact zeros::
+
+            sage: [f.precision_absolute(i) for i in [-1, 2, 3]]
+            [+Infinity, +Infinity, +Infinity]
+            sage: R.zero().precision_absolute(0)
+            +Infinity
         """
         if n is None:
             return [c + self._valbase for c in self._relprecs]
+        if n < 0 or n >= len(self._relprecs):
+            return infinity
         return self._relprecs[n] + self._valbase
 
     def precision_relative(self, n=None):
