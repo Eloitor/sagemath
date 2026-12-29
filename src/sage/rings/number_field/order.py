@@ -1109,8 +1109,16 @@ class Order(Parent, sage.rings.abc.Order):
             3
             sage: o.rank()
             3
+
+        The rank over the integers uses the full tower degree::
+
+            sage: K = QuadraticField(2, 'a')
+            sage: L = K.extension(polygen(ZZ)^2 - 3, 'b')
+            sage: O = L.maximal_order()
+            sage: len(O.basis()), O.rank()
+            (4, 4)
         """
-        return self._K.degree()
+        return self.absolute_degree()
 
     def rank(self):
         r"""
