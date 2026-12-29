@@ -1080,6 +1080,13 @@ class ModularFormsRing(Parent):
             [(6, q - 6*q^2 + 9*q^3 + 4*q^4 + O(q^5), q - 6*q^2 + 9*q^3 + 4*q^4 + 6*q^5 + O(q^6))]
             sage: [k for k,f,F in ModularFormsRing(13, base_ring=ZZ).cuspidal_ideal_generators(maxweight=14)]
             [4, 4, 4, 6, 6, 12]
+
+        TESTS::
+
+            sage: R = ModularFormsRing(3)
+            sage: G = R.cuspidal_ideal_generators(6)
+            sage: R.cuspidal_ideal_generators(12, prec=5)[0][1]
+            q - 6*q^2 + 9*q^3 + 4*q^4 + O(q^5)
         """
         working_prec = self.modular_forms_of_weight(maxweight).sturm_bound()
 
@@ -1091,7 +1098,7 @@ class ModularFormsRing(Parent):
             # generators
             G = []
             for j, f, F in self.__cached_cusp_gens:
-                if f.prec() >= working_prec:
+                if f.prec() < working_prec:
                     f = F.qexp(working_prec).change_ring(self.base_ring())
                 G.append((j, f, F))
         else:
