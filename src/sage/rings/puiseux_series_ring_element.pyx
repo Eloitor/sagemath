@@ -626,11 +626,24 @@ cdef class PuiseuxSeries(AlgebraElement):
             -7
             sage: p[100]
             0
+
+        The prefix below degree one contains only the square root term::
+
+            sage: P.<x> = PuiseuxSeriesRing(QQ)
+            sage: f = (x^(1/2) + x).add_bigoh(2)
+            sage: f[:1]
+            x^(1/2) + O(x^2)
         """
         if isinstance(r, slice):
-            start, stop, step = r.start, r.stop, r.step
-            n = slice(start * self._e, stop * self._e, step * self._e)
-            return PuiseuxSeries(self._parent, self._l[start:stop:step], self._e)
+            if r.step is not None:
+                raise IndexError("polynomial slicing with a step is not defined")
+            if r.start is not None:
+                raise IndexError("polynomial slicing with a start is not defined")
+            if r.stop is None or r.stop >= self.prec():
+                return self
+            stop = (QQ(r.stop) * self._e).ceil()
+            l = self._l.truncate(stop).add_bigoh(self._l.prec())
+            return PuiseuxSeries(self._parent, l, self._e)
         else:
             n = int(r * self._e)
             return self._l[n]
