@@ -23,6 +23,8 @@ abstract base class.
 #                  https://www.gnu.org/licenses/
 # ****************************************************************************
 
+from copy import copy
+
 from sage.arith.misc import divisors, next_prime
 from sage.categories.fields import Fields
 from sage.matrix.matrix_space import MatrixSpace
@@ -1648,10 +1650,18 @@ class ModularSymbolsSpace(HeckeModule_free_module):
             [ 18   0   8  -7   2 -10]
             [  0   0   0   0   9  18]
             [  0   0   0   0  12  15]
+
+        TESTS::
+
+            sage: S = ModularSymbols(11, sign=1).cuspidal_submodule()
+            sage: A = S.integral_hecke_matrix(2)
+            sage: A[0, 0] = 17
+            sage: S.integral_hecke_matrix(2)[0, 0]
+            -2
         """
         n = int(n)
         try:
-            return self.__integral_hecke_matrix[n]
+            return copy(self.__integral_hecke_matrix[n])
         except AttributeError:
             self.__integral_hecke_matrix = {}
         except KeyError:
@@ -1659,7 +1669,7 @@ class ModularSymbolsSpace(HeckeModule_free_module):
         A = self.ambient_hecke_module()
         T = A.hecke_matrix(n)
         S = T.restrict(self.integral_structure()).change_ring(ZZ)
-        self.__integral_hecke_matrix[n] = S
+        self.__integral_hecke_matrix[n] = copy(S)
         return S
 
     def sturm_bound(self):
