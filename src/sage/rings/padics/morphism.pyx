@@ -309,7 +309,9 @@ cdef class FrobeniusEndomorphism_padics(RingHomomorphism):
         r"""
         Return a hash of this morphism.
 
-        It is the hash of ``(domain, codomain, ('Frob', power)``
+        For the identity, use the generic morphism hash if the
+        generators are hashable. Otherwise use the hash of
+        ``(domain, codomain, ('Frob', power))``
         where ``power`` is the smallest integer `n` such that
         this morphism acts by `x \mapsto x^(p^n)` on the residue field.
 
@@ -319,9 +321,29 @@ cdef class FrobeniusEndomorphism_padics(RingHomomorphism):
             sage: Frob = K.frobenius_endomorphism()
             sage: hash(Frob)  # indirect doctest, random
             2818440606874670810
+
+        Identity maps that compare equal must share a hash::
+
+            sage: K = Qp(3, 8)
+            sage: F = K.frobenius_endomorphism()
+            sage: I = K.Hom(K).identity()
+            sage: F == I, len({F, I})
+            (True, 1)
+            sage: A.<a> = ZqFM(9, 8)
+            sage: len({A.frobenius_endomorphism(2), A.Hom(A).identity()})
+            1
+            sage: L.<b> = Qq(9)
+            sage: hash(L.frobenius_endomorphism(2)) == hash(L.frobenius_endomorphism(0))
+            True
         """
         domain = self.domain()
         codomain = self.codomain()
+        if self._power == 0:
+            try:
+                return hash((domain, codomain, domain.gens()))
+            except TypeError:
+                # Not all p-adic extension generators are hashable.
+                pass
         return hash((domain, codomain, ('Frob', self._power)))
 
     cpdef _richcmp_(left, right, int op):
