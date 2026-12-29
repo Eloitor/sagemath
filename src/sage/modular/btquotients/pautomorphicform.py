@@ -137,14 +137,29 @@ def eval_dist_at_powseries(phi, f):
         sage: phi = D(list(range(1,11)))                                                # needs sage.rings.padics
         sage: eval_dist_at_powseries(phi,f)                                             # needs sage.rings.padics
         1 + 2*7 + 3*7^2 + 4*7^3 + 5*7^4 + 6*7^5 + 2*7^7 + 3*7^8 + 4*7^9 + O(7^10)
+
+    A point mass at 1 must allow both 0 and 9 for the linear coefficient::
+
+        sage: # needs sage.rings.padics
+        sage: D = OverconvergentDistributions(0, 3, 6)
+        sage: K = Qp(3, 10)
+        sage: x = PowerSeriesRing(K, 'x').gen()
+        sage: y = eval_dist_at_powseries(D([1]*6), 1 + K(0, 2)*x + x^2)
+        sage: y.precision_absolute(), y == 11
+        (2, True)
     """
     nmoments = phi.parent().precision_cap()
     K = f.parent().base_ring()
+    if hasattr(K.zero(), '_is_exact_zero'):
+        # exponents() omits p-adic coefficients indistinguishable from zero.
+        terms = ((f[i], i) for i in range(min(nmoments, f.prec())))
+        return sum((a * K(phi.moment(i)) for a, i in terms if not a._is_exact_zero()),
+                   K.zero())
     if K.is_exact():
         K = phi.parent().base_ring()
-    return sum(a * K(phi.moment(i))
-               for a, i in zip(f.coefficients(), f.exponents())
-               if i >= 0 and i < nmoments)
+    return sum((a * K(phi.moment(i))
+                for a, i in zip(f.coefficients(), f.exponents())
+                if 0 <= i < nmoments), K.zero())
 
 
 class BruhatTitsHarmonicCocycleElement(HeckeModuleElement):
