@@ -1009,13 +1009,20 @@ class GammaH_class(CongruenceSubgroup):
             False
             sage: GammaH(1371, [169]).is_subgroup(GammaH(457, [169]))
             True
+
+        The generators only need to lie in the target subgroup after reduction::
+
+            sage: G = GammaH(8, [5])
+            sage: G.restrict(4) == Gamma1(4), G.is_subgroup(Gamma1(4))
+            (True, True)
+            sage: GammaH(20, [9]).is_subgroup(GammaH(5, [-1]))
+            True
         """
         from sage.modular.arithgroup.congroup_gamma0 import Gamma0_class
-        from sage.modular.arithgroup.congroup_gamma1 import Gamma1_class
         if not isinstance(other, GammaH_class):
             raise NotImplementedError
 
-        # level of self should divide level of other
+        # The target level must divide the source level.
         if self.level() % other.level():
             return False
 
@@ -1023,12 +1030,9 @@ class GammaH_class(CongruenceSubgroup):
         if isinstance(other, Gamma0_class):
             return True  # recall self is a GammaH, so it's contained in Gamma0
 
-        if isinstance(other, Gamma1_class) and len(self._generators_for_H()) > 0:
-            return False
-
-        # difficult case
+        M = other.level()
         t = other._list_of_elements_in_H()
-        return all(x in t for x in self._generators_for_H())
+        return all(x % M in t for x in self._generators_for_H())
 
     def index(self):
         r"""
