@@ -1947,6 +1947,14 @@ class MPowerSeries(PowerSeries):
 
             sage: exp(a^2 + T.O(5))
             1 + a^2 + 1/2*a^4 + O(a, b)^5
+
+        A vanishing nonconstant part may still carry finite precision::
+
+            sage: R.<x,y> = PowerSeriesRing(QQ)
+            sage: R.O(3).exp()
+            1 + O(x, y)^3
+            sage: R.O(3).exp(prec=2)
+            1 + O(x, y)^2
         """
         R = self.parent()
         Rbg = R._bg_power_series_ring
@@ -1959,7 +1967,10 @@ class MPowerSeries(PowerSeries):
             exp_c = exp(c)
         x = self._bg_value - c
         if x.is_zero():
-            return exp_c
+            prec = min(prec, self.prec())
+            if prec is infinity:
+                return exp_c
+            return R(exp_c, prec=prec)
         val = x.valuation()
         assert (val >= 1)
 
@@ -2042,6 +2053,14 @@ class MPowerSeries(PowerSeries):
             Traceback (most recent call last):
             ...
             ValueError: Can only take formal power series for nonzero constant term.
+
+        An approximate constant need not have constant logarithm::
+
+            sage: R.<x,y> = PowerSeriesRing(QQ)
+            sage: (1 + R.O(3)).log()
+            0 + O(x, y)^3
+            sage: (1 + R.O(3)).log(prec=2)
+            0 + O(x, y)^2
         """
         R = self.parent()
         Rbg = R._bg_power_series_ring
@@ -2056,7 +2075,10 @@ class MPowerSeries(PowerSeries):
             log_c = log(c)
         x = 1 - self._bg_value/c
         if x.is_zero():
-            return log_c
+            prec = min(prec, self.prec())
+            if prec is infinity:
+                return log_c
+            return R(log_c, prec=prec)
         val = x.valuation()
         assert (val >= 1)
 
