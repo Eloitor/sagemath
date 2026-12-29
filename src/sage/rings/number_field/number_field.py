@@ -4126,8 +4126,16 @@ class NumberField_generic(WithEqualityById, number_field_base.NumberField):
             [11, 31, 41]
             sage: [P.residue_class_degree() for P in Ps]
             [1, 1, 1]
+
+        Neither 2 nor 3 has a degree-one prime above it in this field::
+
+            sage: K = CyclotomicField(5)
+            sage: [P.norm() for P in K.primes_of_degree_one_list(1, num_integer_primes=2)]
+            Traceback (most recent call last):
+            ...
+            StopIteration
         """
-        it = self.primes_of_degree_one_iter()
+        it = self.primes_of_degree_one_iter(num_integer_primes, max_iterations)
         return [next(it) for i in range(n)]
 
     def completely_split_primes(self, B=200):
