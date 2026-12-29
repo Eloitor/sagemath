@@ -836,6 +836,35 @@ Qp = Qp_class("Qp")
 # Qq -- unramified extensions
 ######################################################
 
+def _check_unramified_degree(modulus, degree):
+    """
+    Check that a user-supplied modulus has the requested degree.
+
+    TESTS::
+
+        sage: x = polygen(ZZ)
+        sage: Qq(27, names='a', modulus=x^2 + 1)
+        Traceback (most recent call last):
+        ...
+        ValueError: modulus must have degree matching q
+        sage: Zq(9, names='a', modulus=x^3 + 2*x + 1)
+        Traceback (most recent call last):
+        ...
+        ValueError: modulus must have degree matching q
+    """
+    from sage.structure.element import Expression
+    if isinstance(modulus, Expression):
+        if len(modulus.variables()) != 1:
+            raise ValueError("symbolic expression must be in only one variable")
+        d = modulus.degree(modulus.variables()[0])
+    elif isinstance(modulus, Polynomial):
+        d = modulus.degree()
+    else:
+        raise TypeError("modulus must be a polynomial")
+    if d != degree:
+        raise ValueError("modulus must have degree matching q")
+
+
 def Qq(q, prec=None, type='capped-rel', modulus=None, names=None,
           print_mode=None, ram_name=None, res_name=None, print_pos=None,
        print_sep=None, print_max_ram_terms=None,
@@ -1367,6 +1396,8 @@ def Qq(q, prec=None, type='capped-rel', modulus=None, names=None,
     base = Qp(p=p, prec=prec, type=type, print_mode=print_mode, names=ram_name, print_pos=print_pos,
               print_sep=print_sep, print_max_terms=print_max_ram_terms, show_prec=show_prec, check=check)
 
+    if check and modulus is not None:
+        _check_unramified_degree(modulus, k)
     if k == 1:
         return base
 
@@ -2590,10 +2621,8 @@ def Zq(q, prec=None, type='capped-rel', modulus=None, names=None,
             prec = Integer(prec)
         if isinstance(names, (list, tuple)):
             names = names[0]
-        from sage.structure.element import Expression
-        if not (modulus is None or isinstance(modulus, (Polynomial,
-                                                        Expression))):
-            raise TypeError("modulus must be a polynomial")
+        if modulus is not None:
+            _check_unramified_degree(modulus, F[0][1])
         if names is not None and not isinstance(names, str):
             names = str(names)
             # raise TypeError("names must be a string")
