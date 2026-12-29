@@ -2003,6 +2003,12 @@ cdef class PowerSeries(AlgebraElement):
 
             sage: cos(a^2 + T.O(5))
             1 - 1/2*a^4 + O(a, b)^5
+
+        The constant approximation to cosine has integral coefficients::
+
+            sage: A.<x> = PowerSeriesRing(ZZ)
+            sage: x.cos(prec=2).base_ring()
+            Integer Ring
         """
         R = self.parent()
 
@@ -2021,7 +2027,7 @@ cdef class PowerSeries(AlgebraElement):
         x_pow_n = R.one()
         x2 = x ** 2
         cos_x = R.one().add_bigoh(prec)
-        for n in range(2, prec // val + 1, 2):
+        for n in range(2, (prec - 1) // val + 1, 2):
             x_pow_n = (x_pow_n * x2).add_bigoh(prec)
             n_inv_factorial /= - n * (n - 1)
             cos_x += x_pow_n * n_inv_factorial
@@ -2086,6 +2092,12 @@ cdef class PowerSeries(AlgebraElement):
 
             sage: sin(a^2 + T.O(5))
             a^2 + O(a, b)^5
+
+        Only the linear term contributes below degree three::
+
+            sage: A.<x> = PowerSeriesRing(GF(3))
+            sage: x.sin(prec=3)
+            x + O(x^3)
         """
         R = self.parent()
 
@@ -2105,7 +2117,7 @@ cdef class PowerSeries(AlgebraElement):
         x_pow_n = x
         x2 = x ** 2
         sin_x = x.add_bigoh(prec)
-        for n in range(3, prec // val + 1, 2):
+        for n in range(3, (prec - 1) // val + 1, 2):
             x_pow_n = (x_pow_n * x2).add_bigoh(prec)
             n_inv_factorial /= - n * (n - 1)
             sin_x += x_pow_n * n_inv_factorial
@@ -2253,7 +2265,7 @@ cdef class PowerSeries(AlgebraElement):
         x_pow_n = x
         x2 = x ** 2
         sinh_x = x.add_bigoh(prec)
-        for n in range(3, prec // val + 1, 2):
+        for n in range(3, (prec - 1) // val + 1, 2):
             x_pow_n = (x_pow_n * x2).add_bigoh(prec)
             n_inv_factorial /= n * (n - 1)
             sinh_x += x_pow_n * n_inv_factorial
@@ -2320,6 +2332,12 @@ cdef class PowerSeries(AlgebraElement):
 
             sage: cosh(a^2 + T.O(5))
             1 + 1/2*a^4 + O(a, b)^5
+
+        The first nonconstant term has degree two and lies outside the requested prefix::
+
+            sage: A.<x> = PowerSeriesRing(GF(2))
+            sage: x.cosh(prec=2)
+            1 + O(x^2)
         """
         R = self.parent()
 
@@ -2338,7 +2356,7 @@ cdef class PowerSeries(AlgebraElement):
         x_pow_n = R.one()
         x2 = x ** 2
         cosh_x = R.one().add_bigoh(prec)
-        for n in range(2, prec // val + 1, 2):
+        for n in range(2, (prec - 1) // val + 1, 2):
             x_pow_n = (x_pow_n * x2).add_bigoh(prec)
             n_inv_factorial /= n * (n - 1)
             cosh_x += x_pow_n * n_inv_factorial
