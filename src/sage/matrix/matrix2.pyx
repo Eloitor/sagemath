@@ -17388,11 +17388,22 @@ cdef class Matrix(Matrix1):
             [  x   1 2*x]
             sage: U * A == H
             True
+
+        TESTS:
+
+        Discarding every row preserves the widths of both matrices::
+
+            sage: A = matrix(GF(5), 2, 3)
+            sage: H, U = A.hermite_form(include_zero_rows=False, transformation=True)
+            sage: H.dimensions(), U.dimensions(), U*A == H
+            ((0, 3), (0, 2), True)
+            sage: H.hermite_form(include_zero_rows=False).dimensions()
+            (0, 3)
         """
         left, H, _ = self._echelon_form_PID()
         if not include_zero_rows:
             i = H.nrows() - 1
-            while H.row(i) == 0:
+            while i >= 0 and H.row(i) == 0:
                 i -= 1
             H = H[:i + 1]
             if transformation:
