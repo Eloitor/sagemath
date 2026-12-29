@@ -603,6 +603,16 @@ class Gamma1_class(GammaH_class):
             [2, 0, 6]
             sage: [Gamma1(33).dimension_new_cusp_forms(k, G.1^2, p=3) for k in [2..4]]
             [2, 0, 6]
+
+        The character need not descend to the lower level::
+
+            sage: G = Gamma1(18)
+            sage: chi = DirichletGroup(18).gen(0)
+            sage: G.dimension_cusp_forms(3, chi), G.dimension_new_cusp_forms(3, chi, p=3)
+            (4, 4)
+            sage: chi = DirichletGroup(27).gen(0)^9
+            sage: Gamma1(27).dimension_new_cusp_forms(7, chi, p=3)
+            8
         """
 
         if eps is None:
@@ -617,9 +627,16 @@ class Gamma1_class(GammaH_class):
 
         from .congroup_gammaH import mumu
 
-        if p == 0 or N % p != 0 or eps.conductor().valuation(p) == N.valuation(p):
+        if p == 0 or N % p != 0:
             D = [eps.conductor()*d for d in divisors(N//eps.conductor())]
             return sum([Gamma1_constructor(M).dimension_cusp_forms(k, eps.restrict(M), algorithm)*mumu(N//M) for M in D])
-        eps_p = eps.restrict(N//p)
-        old = Gamma1_constructor(N//p).dimension_cusp_forms(k, eps_p, algorithm)
-        return self.dimension_cusp_forms(k, eps, algorithm) - 2*old
+        dim = self.dimension_cusp_forms(k, eps, algorithm)
+        # A lower level contributes only if the character descends to it.
+        conductor = eps.conductor()
+        if (N // p) % conductor == 0:
+            M = N // p
+            dim -= 2 * Gamma1_constructor(M).dimension_cusp_forms(k, eps.restrict(M), algorithm)
+            if M % (p * conductor) == 0:
+                M //= p
+                dim += Gamma1_constructor(M).dimension_cusp_forms(k, eps.restrict(M), algorithm)
+        return dim
