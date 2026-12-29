@@ -3448,7 +3448,7 @@ cdef class pAdicGenericElement(LocalGenericElement):
         """
         # We first check trivial cases and precision
         if self._is_exact_zero():
-            return self
+            return [self] if all else self
         parent = self.parent()
         if self.is_zero() or (parent.prime() == 2 and self.precision_relative() < 1 + 2*parent.absolute_e()):
             raise PrecisionError("not enough precision to be sure that this element has a square root")
@@ -3640,14 +3640,27 @@ cdef class pAdicGenericElement(LocalGenericElement):
             sage: elt = L.random_element()
             sage: elt in (elt^108).nth_root(108, all=True)
             True
+
+        Special cases also return lists when all roots are requested::
+
+            sage: F.<u> = Qq(9, 6)
+            sage: roots = F.one().nth_root(-2, all=True)
+            sage: len(roots) == 2 and F.one() in roots and -F.one() in roots
+            True
+            sage: u.nth_root(1, all=True) == [u]
+            True
+            sage: F.zero().nth_root(3, all=True)
+            [0]
+            sage: F.zero().square_root(all=True)
+            [0]
         """
         n = ZZ(n)
         if n == 0:
             raise ValueError("n must be a nonzero integer")
         elif n == 1:
-            return self
+            return [self] if all else self
         elif n < 0:
-            return (~self).nth_root(-n)
+            return (~self).nth_root(-n, all=all)
         parent = self.parent()
         K = parent.fraction_field()  # due to conversion issues
         p = parent.prime()
@@ -3656,7 +3669,7 @@ cdef class pAdicGenericElement(LocalGenericElement):
 
         # We first check trivial cases
         if self._is_exact_zero():
-            return self
+            return [self] if all else self
         if self.is_zero():
             raise PrecisionError("not enough precision to be sure that this element is a nth power")
 
