@@ -459,8 +459,18 @@ class OverconvergentModularFormsSpace(Module):
             sage: M.change_ring(Qp(2))
             Space of 2-adic 1/2-overconvergent modular forms of weight-character 0
              over 2-adic Field with ...
+
+        TESTS::
+
+            sage: M = OverconvergentModularForms(3, 2, 1/2)
+            sage: N = M.change_ring(Qp(3))
+            sage: N.change_ring(QQ) is M
+            True
+            sage: N is OverconvergentModularForms(3, 2, 1/2, base_ring=Qp(3))
+            True
         """
-        return OverconvergentModularForms(self.prime(), self.weight(), self.radius(), ring, self.prec(), self.character())
+        return OverconvergentModularForms(self.prime(), self.weight().k(), self.radius(),
+                                          ring, self.prec(), self.weight().chi())
 
     def base_extend(self, ring):
         r"""
