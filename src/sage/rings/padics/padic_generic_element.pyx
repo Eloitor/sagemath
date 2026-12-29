@@ -2803,6 +2803,17 @@ cdef class pAdicGenericElement(LocalGenericElement):
 
         - Xavier Caruso (2017-06): Added binary splitting type algorithms
           over Qp
+
+        Requesting the fraction field also applies to integral logarithms::
+
+            sage: A = Zp(3, 8)
+            sage: A(4).log(change_frac=True).parent() is A.fraction_field()
+            True
+            sage: A(4).log().parent() is A
+            True
+            sage: B = ZpCA(3, 8)
+            sage: B(4).log(change_frac=True).parent() is B.fraction_field()
+            True
         """
         if self.is_zero():
             raise ValueError('logarithm is not defined at zero')
@@ -2878,7 +2889,9 @@ cdef class pAdicGenericElement(LocalGenericElement):
             raise ValueError("algorithm must be either 'generic', 'binary_splitting' or None")
 
         retval = total + log_unit*R(denom).inverse_of_unit()
-        if not change_frac:
+        if change_frac:
+            retval = R.fraction_field()(retval)
+        else:
             if retval.valuation() < 0 and not R.is_field():
                 raise ValueError("logarithm is not integral, use change_frac=True to obtain a result in the fraction field")
             retval = R(retval)
