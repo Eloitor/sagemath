@@ -741,6 +741,15 @@ class PSModularSymbolElement(ModuleElement):
             Traceback (most recent call last):
             ...
             TypeError: P must be an ideal
+
+        TESTS::
+
+            sage: # needs eclib
+            sage: phi = EllipticCurve('11a1').pollack_stevens_modular_symbol()
+            sage: phi.is_ordinary(int(3))
+            True
+            sage: phi.is_ordinary(int(2))
+            False
         """
         # q is the prime below p, if base is a number field; q = p otherwise
         if p is None:
@@ -748,7 +757,7 @@ class PSModularSymbolElement(ModuleElement):
                 raise ValueError("need to specify a prime")
             q = p = self.parent().prime()
         elif p in ZZ:
-            q = p
+            q = p = ZZ(p)
         else:
             q = p.smallest_integer()
         if not q.is_prime():
