@@ -141,12 +141,17 @@ class QuasiModularFormsElement(ModuleElement):
             sage: E2 = QM.0
             sage: E2.q_expansion()
             1 - 24*q - 72*q^2 - 96*q^3 - 168*q^4 - 144*q^5 + O(q^6)
+            sage: QM.zero().coefficients(3)
+            [0, 0, 0]
+            sage: QM.zero().qexp().parent() is E2.qexp().parent()
+            True
             sage: E2.q_expansion(prec=10)
             1 - 24*q - 72*q^2 - 96*q^3 - 168*q^4 - 144*q^5 - 288*q^6 - 192*q^7 - 360*q^8 - 312*q^9 + O(q^10)
         """
         E2 = eisenstein_series_qexp(2, prec=prec, K=self.base_ring(), normalization='constant')  # normalization -> to force integer coefficients
         coefficients = self._polynomial.coefficients(sparse=False)
-        return sum(f.q_expansion(prec=prec) * E2**idx for idx, f in enumerate(coefficients))
+        return sum((f.q_expansion(prec=prec) * E2**idx for idx, f in enumerate(coefficients)),
+                   E2.parent().zero())
 
     qexp = q_expansion  # alias
 
