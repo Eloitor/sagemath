@@ -1228,13 +1228,27 @@ class ModularSymbolsSpace(HeckeModule_free_module):
 
             sage: ModularSymbols(17, 2,sign=1).cuspidal_submodule()._q_expansion_basis_eigen(2, "a")
             [q + O(q^2)]
+
+        TESTS::
+
+            sage: M = ModularSymbols(41, 2, sign=1).cuspidal_subspace()
+            sage: E = M.q_expansion_basis(6, algorithm='eigen')
+            sage: H = M.q_expansion_basis(6, algorithm='hecke')
+            sage: E[2][3], H[2][3], E == H
+            (1, 1, True)
+            sage: len(M.q_expansion_basis(2, algorithm='all'))
+            1
         """
         if self.is_simple():
             # should we perhaps check at this point if self is new?
             f = self.q_eigenform(prec, names)
             R = PowerSeriesRing(self.base_ring(), 'q')
-            return [R([f[i][j] for i in range(prec)], prec)
-                    for j in range(self.rank())]
+            # Match the echelon and truncation conventions of the
+            # Hecke-dual algorithm, including possible zero rows.
+            rows = [[f[i][j] for i in range(prec)] for j in range(self.rank())]
+            A = MatrixSpace(self.base_ring(), self.rank(), prec)(rows)
+            d = min(prec - 1, self.rank())
+            return [R(row.list(), prec) for row in A.echelon_form().rows()[:d]]
         raise NotImplementedError
 
     #########################################################################
