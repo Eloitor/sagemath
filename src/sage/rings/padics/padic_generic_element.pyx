@@ -2228,6 +2228,21 @@ cdef class pAdicGenericElement(LocalGenericElement):
             sage: beta = P.hom([-pi], base_map=cc)
             sage: beta(ww*zz) == beta(ww)*beta(zz)
             True
+
+        Dropping trailing zero coefficients must not increase precision::
+
+            sage: L.<r> = Qp(3, 8).extension(polygen(ZZ)^2 - 3)
+            sage: sigma = L.hom([-r])
+            sage: sigma(L(1, 3))
+            1 + O(r^3)
+            sage: sigma(L(1, 3)) == sigma(1 + r^3)
+            True
+
+        Measure the error in powers of the target uniformizer::
+
+            sage: i = K.hom([P(a)])
+            sage: i(K(0, 3)), i(K(0, -2)), i(K(0))
+            (O(pi^6), O(pi^-4), 0)
         """
         L = self.parent()
         K = L.base_ring()
@@ -2239,7 +2254,14 @@ cdef class pAdicGenericElement(LocalGenericElement):
         f = self.polynomial()
         if base_map is not None:
             f = f.change_ring(base_map)
-        return f(im_gens[0])
+        image = f(im_gens[0])
+        # The coordinate polynomial may omit even the entire error term.
+        if isinstance(image, pAdicGenericElement):
+            prec = self.precision_absolute()
+            if prec != infinity:
+                prec = prec * codomain.absolute_e() // L.absolute_e()
+                image = image.add_bigoh(prec)
+        return image
 
     def _log_generic(self, aprec, mina=0):
         r"""
