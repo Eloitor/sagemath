@@ -798,6 +798,13 @@ class PSModularSymbolElement(ModuleElement):
             sage: D = 5
             sage: L.symbol().evaluate_twisted(1, D)
             (2 + 3 + 2*3^2 + O(3^4), 2 + 3 + O(3^3), 2 + 3 + O(3^2), 2 + O(3))
+
+        TESTS::
+
+            sage: D = OverconvergentDistributions(0, 3, 5)
+            sage: M = PollackStevensModularSymbols(3, coefficients=D)
+            sage: M(1).evaluate_twisted(1, int(5))
+            1 + O(3)
         """
         p = self.parent().prime()
         S0p = Sigma0(p)
@@ -806,6 +813,7 @@ class PSModularSymbolElement(ModuleElement):
         p = Dists.prime()
         twisted_dist = Dists.zero()
         m_map = self._map
+        chi = ZZ(chi)
         for b in range(1, abs(chi) + 1):
             if gcd(b, chi) == 1:
                 M1 = S0p([1, (b / abs(chi)) % p**M, 0, 1])
