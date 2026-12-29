@@ -2063,6 +2063,16 @@ class pAdicAutomorphicFormElement(ModuleElement):
             sage: F = MM.lift(f)  # long time
             sage: J0 = F.coleman(P, Q, mult=True)  # long time
 
+        Integrating from a point to itself gives the identity, even
+        when every logarithm vanishes::
+
+            sage: A = X.padic_automorphic_forms(2, prec=prec)
+            sage: a = A(B[0])
+            sage: a.coleman(P, P).parent() is Kp
+            True
+            sage: a.coleman(P, P, mult=True) == 1
+            True
+
         AUTHORS:
 
         - Cameron Franc (2012-02-20)
@@ -2075,7 +2085,7 @@ class pAdicAutomorphicFormElement(ModuleElement):
         R1 = LaurentSeriesRing(K, 'r1', default_prec=self.parent()._U.base_ring().precision_cap())
         if E is None:
             E = self.parent()._source._BT.find_covering(t1, t2)
-        value = 0
+        value = K.zero()
         value_exp = K(1)
         if method == 'riemann_sum':
             for e in E:
