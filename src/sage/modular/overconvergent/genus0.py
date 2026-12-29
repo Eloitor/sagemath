@@ -868,7 +868,7 @@ class OverconvergentModularFormsSpace(Module):
         """
         prime, weight, radius, base_ring, prec, char = f.parent()._params()
         if (prime, weight, char) != (self.prime(), self.weight().k(), self.weight().chi()):
-            raise TypeError("Cannot create an element of '%s' from element of incompatible space '%s'" % (self, input.parent()))
+            raise TypeError("Cannot create an element of '%s' from element of incompatible space '%s'" % (self, f.parent()))
         return self(self._qsr(f.q_expansion()))
 
     def _coerce_map_from_(self, other):
@@ -889,10 +889,23 @@ class OverconvergentModularFormsSpace(Module):
             False
             sage: M.coerce(1)
             3-adic overconvergent modular form of weight-character 0 with q-expansion 1 + O(q^20)
+
+        TESTS::
+
+            sage: M = OverconvergentModularForms(3, 0, 1/2)
+            sage: N = OverconvergentModularForms(3, 2, 1/2)
+            sage: M.has_coerce_map_from(N)
+            False
+            sage: M(N.gen(0))
+            Traceback (most recent call last):
+            ...
+            TypeError: Cannot create an element ...
         """
-        if (isinstance(other, OverconvergentModularFormsSpace) and
-                self.base_ring().has_coerce_map_from(other.base_ring())):
-            return True
+        if isinstance(other, OverconvergentModularFormsSpace):
+            return (self.prime() == other.prime()
+                    and self.weight().k() == other.weight().k()
+                    and self.weight().chi() == other.weight().chi()
+                    and self.base_ring().has_coerce_map_from(other.base_ring()))
         return self.base_ring().has_coerce_map_from(other)
 
     def coordinate_vector(self, x):
