@@ -1947,6 +1947,15 @@ class MPowerSeries(PowerSeries):
 
             sage: exp(a^2 + T.O(5))
             1 + a^2 + 1/2*a^4 + O(a, b)^5
+
+        Do not divide by the characteristic when the term is already
+        outside the requested precision::
+
+            sage: R.<x,y> = PowerSeriesRing(GF(3))
+            sage: x.exp(prec=3)
+            1 + x - x^2 + O(x, y)^3
+            sage: (x*y).exp(prec=6)
+            1 + x*y - x^2*y^2 + O(x, y)^6
         """
         R = self.parent()
         Rbg = R._bg_power_series_ring
@@ -1969,7 +1978,7 @@ class MPowerSeries(PowerSeries):
         n_inv_factorial = R.base_ring().one()
         x_pow_n = Rbg.one()
         exp_x = Rbg.one().add_bigoh(prec)
-        for n in range(1,prec//val+1):
+        for n in range(1, (prec - 1) // val + 1):
             x_pow_n = (x_pow_n * x).add_bigoh(prec)
             n_inv_factorial /= n
             exp_x += x_pow_n * n_inv_factorial
@@ -2042,6 +2051,14 @@ class MPowerSeries(PowerSeries):
             Traceback (most recent call last):
             ...
             ValueError: Can only take formal power series for nonzero constant term.
+
+        Only powers of degree strictly below the cutoff contribute::
+
+            sage: R.<x,y> = PowerSeriesRing(GF(3))
+            sage: (1 + x).log(prec=3)
+            x + x^2 + O(x, y)^3
+            sage: (1 + x*y).log(prec=6)
+            x*y + x^2*y^2 + O(x, y)^6
         """
         R = self.parent()
         Rbg = R._bg_power_series_ring
@@ -2065,7 +2082,7 @@ class MPowerSeries(PowerSeries):
             prec = R.default_prec()
         x_pow_n = Rbg.one()
         log_x = Rbg.zero().add_bigoh(prec)
-        for n in range(1,prec//val+1):
+        for n in range(1, (prec - 1) // val + 1):
             x_pow_n = (x_pow_n * x).add_bigoh(prec)
             log_x += x_pow_n / n
         result_bg = log_c - log_x
