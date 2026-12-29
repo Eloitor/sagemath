@@ -458,12 +458,15 @@ class BruhatTitsTree(SageObject, UniqueRepresentation):
             sage: T.target(Matrix(ZZ,2,2,[1,5,8,9]))
             [1 0]
             [0 1]
+
+        A normalized edge need not be in vertex normal form::
+
+            sage: all(T.target(e, normalized=True) == T.origin(T.opposite(e))
+            ....:     for e in T.edges_leaving_origin())
+            True
         """
-        if normalized:
-            # then the normalized target vertex is also M and we save some
-            # row reductions with a simple return
+        if normalized and e[0, 1] == 0 and e[1, 0] < e[1, 1]:
             return e
-        # must normalize the target vertex representative
         return self.vertex(e)
 
     def origin(self, e, normalized=False):
