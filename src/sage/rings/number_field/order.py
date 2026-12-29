@@ -1652,8 +1652,20 @@ class Order_absolute(Order):
             10/3*a^2 + 7/3*a + 1/3
             sage: K([1,2,3])
             3*a^2 + 2*a + 1
+
+        Short coordinate lists are padded by zeros, but extra entries are invalid::
+
+            sage: O = QuadraticField(2, 'a').maximal_order()
+            sage: O([0, 0, 1])
+            Traceback (most recent call last):
+            ...
+            ValueError: too many coordinates for this order
+            sage: O([2]) == 2*O.gen(0)
+            True
         """
         if isinstance(x, (tuple, list)):
+            if len(x) > self.ngens():
+                raise ValueError("too many coordinates for this order")
             x = sum(xi * gi for xi, gi in zip(x, self.gens()))
         if not isinstance(x, Element) or x.parent() is not self._K:
             x = self._K(x)
