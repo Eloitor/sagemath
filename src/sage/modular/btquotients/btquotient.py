@@ -315,6 +315,11 @@ class DoubleCosetReduction(SageObject):
             sage: d.igamma(embedding = 7)
             [6 + 6*7 + 6*7^2 + 6*7^3 + 6*7^4 + 6*7^5 + 6*7^6 + O(7^7)                                                   O(7^7)]
             [                                                  O(7^7) 6 + 6*7 + 6*7^2 + 6*7^3 + 6*7^4 + 6*7^5 + 6*7^6 + O(7^7)]
+
+        The scale also applies to a user-supplied embedding::
+
+            sage: d.igamma(Y.embed_quaternion, scale=7) == 7*d.igamma()
+            True
         """
         Y = self._parent
         if embedding is None:
@@ -324,8 +329,14 @@ class DoubleCosetReduction(SageObject):
                 # The user wants higher precision
                 prec = ZZ(embedding)
             except TypeError:
-                # The user knows what she is doing, so let it go
-                return embedding(self.gamma)
+                image = embedding(self.gamma)
+                if scale == 1:
+                    return image
+                # Cocycles use a monoid element wrapping the matrix.
+                from sage.modular.pollack_stevens.sigma0 import Sigma0Element
+                if isinstance(image, Sigma0Element):
+                    return image.parent()(scale * image.matrix(), check=False)
+                return scale * image
         if prec > self._igamma_prec:
             self._igamma_prec = prec
             self._cached_igamma = Y.embed_quaternion(self.gamma, exact=False,
