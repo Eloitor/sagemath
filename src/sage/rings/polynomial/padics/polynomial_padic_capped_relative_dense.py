@@ -1163,6 +1163,15 @@ class Polynomial_padic_capped_relative_dense(Polynomial_generic_cdv, Polynomial_
             sage: (5*f).newton_polygon()                                                # needs sage.geometry.polyhedron
             Finite Newton polygon with 4 vertices: (0, 2), (1, 1), (4, 1), (10, 3)
 
+        The zero polynomial has no points of finite valuation::
+
+            sage: R.zero().newton_polygon().vertices()                                  # needs sage.geometry.polyhedron
+            []
+            sage: R([K(0, 3)]).newton_polygon()                                        # needs sage.geometry.polyhedron
+            Traceback (most recent call last):
+            ...
+            PrecisionError: The coefficient of t^0 has not enough precision
+
         AUTHOR:
 
         - Xavier Caruso (2013-03-20)
@@ -1177,6 +1186,8 @@ class Polynomial_padic_capped_relative_dense(Polynomial_generic_cdv, Polynomial_
                                       for x, val in enumerate(self._relprecs)])
         vertices = polygon.vertices(copy=False)
         vertices_prec = polygon_prec.vertices(copy=False)
+        if not vertices_prec:
+            return polygon
 
         # The two following tests should always fail (i.e. the corresponding errors
         # should never be raised). However, it's probably safer to keep them.
