@@ -328,6 +328,19 @@ class MPowerSeries(PowerSeries):
             sage: b = B(d) # test coercion from univariate power series ring
             sage: b in B
             True
+
+        A series passed through the background ring still needs truncation::
+
+            sage: R.<x,y> = PowerSeriesRing(QQ)
+            sage: f = x + y^4 + R.O(5)
+            sage: R(f, prec=2)
+            x + O(x, y)^2
+            sage: R(f, prec=0)
+            0 + O(x, y)^0
+            sage: R(f, prec=7).prec()
+            5
+            sage: R(x + y^4, prec=2)
+            x + O(x, y)^2
         """
         PowerSeries.__init__(self, parent, prec, is_gen=is_gen)
         self._PowerSeries__is_gen = is_gen
@@ -372,7 +385,8 @@ class MPowerSeries(PowerSeries):
                 # convert x to a polynomial and send to background
                 # ring of parent
                 x = x.polynomial()
-                self._bg_value = parent._send_to_bg(x).add_bigoh(prec)
+                self._bg_value = parent._send_to_bg(x)
+            self._bg_value = self._bg_value.add_bigoh(prec)
 
         # test whether x coerces to underlying polynomial ring of parent
         elif isinstance(xparent, PolynomialRing_generic):
