@@ -2289,6 +2289,15 @@ cdef class pAdicGenericElement(LocalGenericElement):
             Traceback (most recent call last):
             ...
             ValueError: Input value (=2) must be 1 in the residue field
+
+        Terms with a p-power denominator can survive a short cutoff::
+
+            sage: L.<t> = Qp(3, 8).extension(polygen(ZZ)^7 - 3)
+            sage: u = 1 + t^2
+            sage: u.log(aprec=1)
+            t^-1 + O(t)
+            sage: (1+t).log(aprec=-1) == (1+t).log()
+            True
         """
         x = 1-self
         R = self.parent()
@@ -2304,6 +2313,16 @@ cdef class pAdicGenericElement(LocalGenericElement):
 
         e=R.absolute_e()
         p=R.prime()
+
+        # For n = p^a, the term valuation alpha*p^a - e*a may
+        # decrease at first. Visit its minimum before stopping, even
+        # if the requested precision excludes the linear term.
+        lower = alpha
+        depth = 0
+        while lower * (p - 1) < e:
+            lower *= p
+            depth += 1
+        mina = max(mina, depth)
 
         # we sum all terms of the power series of log into total
         total=R.zero()
