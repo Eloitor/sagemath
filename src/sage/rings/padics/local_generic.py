@@ -397,6 +397,18 @@ class LocalGeneric(Parent):
             5-adic Ring handled with relaxed arithmetics
             sage: K = R.change(field=True, check=False) ; K
             5-adic Field handled with relaxed arithmetics
+
+        A prime residue cardinality removes the unramified extension::
+
+            sage: L.<b> = Qq(9, 8)
+            sage: L.change(q=3) is L.base_ring()
+            True
+            sage: L.change(q=5, prec=10) is Qp(5, 10)
+            True
+            sage: L.change(q=3, prec=4) is Qp(3, 4)
+            True
+            sage: Zq(9, 8, names='b').change(q=3) is Zp(3, 8)
+            True
         """
         # We support both print_* and * for *=mode, pos, sep, alphabet
         for atr in ('print_mode', 'print_pos', 'print_sep', 'print_alphabet'):
@@ -540,6 +552,11 @@ class LocalGeneric(Parent):
                 if q is not None and self.relative_f() == 1:
                     kwds['q'] = q
                 ring = ring.change(**kwds)
+            if n == 1 and self.relative_e() == 1:
+                # The requested unramified extension is trivial.
+                if 'base' not in kwds and ring.precision_cap() != functor.precs[0]:
+                    return ring.change(prec=functor.precs[0])
+                return ring
             if modulus is None:
                 if len(functor.polys) != 1:
                     raise RuntimeError("Unexpected number of defining polynomials")
