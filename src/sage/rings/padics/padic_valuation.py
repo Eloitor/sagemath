@@ -976,8 +976,9 @@ class pAdicValuation_padic(pAdicValuation_base):
 
     def shift(self, x, s):
         r"""
-        Shift ``x`` in its expansion with respect to :meth:`uniformizer` by
-        ``s`` "digits".
+        Shift ``x`` by the value ``s``, corresponding to `e s` digits in its
+        expansion with respect to :meth:`uniformizer`, where `e` is the
+        absolute ramification index.
 
         For nonnegative ``s``, this just returns ``x`` multiplied by a
         power of the uniformizer `\pi`.
@@ -998,12 +999,24 @@ class pAdicValuation_padic(pAdicValuation_base):
             sage: S.<y> = R[]
             sage: S.<y> = R.extension(y^3 - 2)
             sage: v = S.valuation()
-            sage: v.shift(1, 5)
+            sage: v.shift(1, 5/3)
             y^5 + O(y^60)
+
+        A shift by the positive generator moves one uniformizer digit::
+
+            sage: L = Qp(3, 8).extension(polygen(ZZ)^2 - 3, names='t')
+            sage: v = L.valuation()
+            sage: v.shift(1, 1/2) == L.gen()
+            True
+            sage: v.shift(1, 1) == v.element_with_valuation(1)
+            True
+            sage: v.shift(L.gen(), -1/2) == 1
+            True
         """
+        from sage.rings.integer_ring import ZZ
         x = self.domain().coerce(x)
         s = self.value_group()(s)
-        return x << s
+        return x << ZZ(s / self.value_group().gen())
 
     def simplify(self, x, error=None, force=False):
         r"""
