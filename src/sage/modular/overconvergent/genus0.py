@@ -1429,6 +1429,12 @@ class OverconvergentModularFormElement(ModuleElement):
             sage: OverconvergentModularForms(3, 2, 1/6,prec=5).an_element() # indirect doctest
             3-adic overconvergent modular form of weight-character 2
              with q-expansion 3*q + 72*q^2 + 810*q^3 + 6096*q^4 + O(q^5)
+
+        TESTS::
+
+            sage: M = OverconvergentModularForms(3, 0, 1/2)
+            sage: M([]).q_expansion()
+            O(q^0)
         """
         ModuleElement.__init__(self, parent)
 
@@ -1438,7 +1444,8 @@ class OverconvergentModularFormElement(ModuleElement):
             raise ValueError("Must supply exactly one of a q-expansion and a g-expansion")
         if gexp is not None:
             self._gexp = gexp.add_bigoh(self.parent().prec())
-            self._qexp = sum([self.parent()._basis_cache[i] * gexp[i] for i in range(min(gexp.prec(), self.parent().prec()))])
+            self._qexp = sum((parent._basis_cache[i] * gexp[i]
+                              for i in range(self._gexp.prec())), parent._qsr.zero())
             self._qexp = self._qexp.add_bigoh(self._gexp.prec())
         else:  # qexp is not None
             self._qexp = qexp.add_bigoh(self.parent().prec())
