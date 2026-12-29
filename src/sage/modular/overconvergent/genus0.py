@@ -1114,11 +1114,19 @@ class OverconvergentModularFormsSpace(Module):
             [0, 2, 5, 6, 9]
             sage: OverconvergentModularForms(2, 1, 1/3, char=DirichletGroup(4,QQ).0).slopes(5)
             [0, 2, 4, 6, 8]
+
+        TESTS::
+
+            sage: M = OverconvergentModularForms(2, 0, 1/2, prec=6)
+            sage: M.slopes(4, use_recurrence=True)
+            [0, 3, 7, 13]
+            sage: M.slopes(4, True) == OverconvergentModularForms(2, 0, 1/2).slopes(4)
+            True
         """
         if self.base_ring() == QQ:
-            slopelist = self.cps_u(n).truncate().newton_slopes(self.prime())
+            slopelist = self.cps_u(n, use_recurrence).truncate().newton_slopes(self.prime())
         elif isinstance(self.base_ring(), sage.rings.abc.pAdicField):
-            slopelist = self.cps_u(n).truncate().newton_slopes()
+            slopelist = self.cps_u(n, use_recurrence).truncate().newton_slopes()
         else:
             print("slopes are only defined for base field QQ or a p-adic field")
         return [-i for i in slopelist]
