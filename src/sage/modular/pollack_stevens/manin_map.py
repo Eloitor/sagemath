@@ -611,6 +611,18 @@ class ManinMap:
             sage: f = ManinMap(S,MR,data)
             sage: list(f.apply(lambda t:2*t))
             [0, 2, 0, 0, 0, -2, 2, 0, 0]
+
+        TESTS::
+
+            sage: from sage.modular.pollack_stevens.manin_map import ManinMap
+            sage: from sage.modular.pollack_stevens.fund_domain import ManinRelations
+            sage: D = OverconvergentDistributions(0, 3, 5, base=Qp(3))
+            sage: f = ManinMap(D, ManinRelations(3), 3*D([1, 2, 1]))
+            sage: [v.precision_relative() for v in f.apply(lambda x: x, to_moments=True)]
+            [3, 3]
+            sage: f = ManinMap(D, ManinRelations(3), D([1, 2, 1]) * (1/3))
+            sage: [v.precision_relative() for v in f.apply(lambda x: x, to_moments=True)]
+            [3, 3]
         """
         D = {}
         sd = self._dict
@@ -619,7 +631,7 @@ class ManinMap:
         for ky, val in sd.items():
             if to_moments:
                 D[ky] = codomain([f(val.moment(a))
-                                  for a in range(val.precision_absolute())])
+                                  for a in range(val.precision_relative())])
             else:
                 D[ky] = f(val)
         return self.__class__(codomain, self._manin, D, check=False)
