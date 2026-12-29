@@ -302,6 +302,22 @@ cdef class PuiseuxSeries(AlgebraElement):
             8199/2
             sage: p(pi.n())                                                             # needs sage.symbolic
             32.0276049867404
+
+        The unknown term x^(3/2) becomes ±27 at x = 9::
+
+            sage: P.<x> = PuiseuxSeriesRing(QQ)
+            sage: K = Qp(3, 5)
+            sage: f = (1 + x^(1/2)).add_bigoh(3/2)
+            sage: f(K(9)).precision_absolute()
+            3
+
+        The possible term x² becomes t⁴::
+
+            sage: P.<x> = PuiseuxSeriesRing(QQ)
+            sage: L.<t> = LaurentSeriesRing(QQ)
+            sage: f = (1 + x).add_bigoh(2)
+            sage: f(t^2).prec()
+            4
         """
         # use x.nth_root since x**(1/self._e) returns oo when x = 0
         if isinstance(x, int):
@@ -309,10 +325,8 @@ cdef class PuiseuxSeries(AlgebraElement):
         elif isinstance(x, float):
             from sage.rings.complex_mpfr import ComplexField
             x = ComplexField()(x)
-        t = x.nth_root(self._e)
-        p = self._l.__u.polynomial()
-        n = self._l.__n
-        return p(t)*t**n
+        t = x if self._e == 1 else x.nth_root(self._e)
+        return self._l(t)
 
     def _common_ramification_index(self, PuiseuxSeries right):
         r"""
