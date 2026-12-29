@@ -1219,6 +1219,12 @@ class ArithmeticSubgroup_Permutation_class(ArithmeticSubgroup):
             2
             sage: G.coset_graph()
             Looped multi-digraph on 2 vertices
+
+        Suppressing edge labels preserves the action on the cosets::
+
+            sage: G = Gamma0(2).as_permutation_group()
+            sage: G.coset_graph(s2_edges=False, s3_label=None).size()
+            3
         """
         from sage.graphs.digraph import DiGraph
         res = DiGraph(multiedges=True, loops=True)
@@ -1251,7 +1257,7 @@ class ArithmeticSubgroup_Permutation_class(ArithmeticSubgroup):
             if s3_label is not None:
                 res.add_edges((i, S3[i], s3_label) for i in range(self.index()))
             else:
-                res.add_edges((i, S3) for i in range(self.index()))
+                res.add_edges((i, S3[i]) for i in range(self.index()))
 
         if l_edges:
             if l_label is not None:
