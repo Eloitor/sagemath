@@ -867,6 +867,12 @@ cdef class PowerSeries_poly(PowerSeries):
             Traceback (most recent call last):
             ...
             ValueError: cannot differentiate with respect to x
+
+        The unknown constant differentiates to zero::
+
+            sage: A.<x> = PowerSeriesRing(QQ)
+            sage: O(x^0).derivative()
+            O(x^0)
         """
         if var is not None and var != self._parent.gen():
             try:
@@ -878,7 +884,7 @@ cdef class PowerSeries_poly(PowerSeries):
 
         # compute formal derivative with respect to generator
         return PowerSeries_poly(self._parent, self.__f._derivative(),
-                                self.prec()-1, check=False)
+                                max(0, self.prec() - 1), check=False)
 
     def integral(self, var=None):
         """
