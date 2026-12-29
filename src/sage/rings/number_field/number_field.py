@@ -4023,12 +4023,18 @@ class NumberField_generic(WithEqualityById, number_field_base.NumberField):
              Fractional ideal (-2*i - 1)]
             sage: list(K.primes_of_bounded_norm_iter(1))
             []
+
+        A nonintegral bound excludes the next integer norm::
+
+            sage: K = QuadraticField(-1, 'i')
+            sage: K.primes_of_bounded_norm(3/2), [P.norm() for P in K.primes_of_bounded_norm_iter(3/2)]
+            ([], [])
         """
         try:
             B = ZZ(B)
         except (TypeError, AttributeError):
             try:
-                B = ZZ(B.ceil())
+                B = ZZ(B.floor())
             except (TypeError, AttributeError):
                 raise TypeError("%s is not valid bound on prime ideals" % B)
 
