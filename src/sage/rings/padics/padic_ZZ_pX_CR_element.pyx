@@ -287,6 +287,15 @@ cdef class pAdicZZpXCRElement(pAdicZZpXElement):
             sage: L.<a> = K.extension(a^2 + 1)
             sage: L(L.residue_field().zero())
             O(3)
+
+        The fraction field inclusion respects both precision bounds::
+
+            sage: A.<t> = ZpCR(3, 6).extension(polygen(ZZ)^2 - 3)
+            sage: F = A.fraction_field()
+            sage: F(t, 1), F(t, 4), F(t, 4, relprec=2)
+            (O(t), t + O(t^4), t + O(t^3))
+            sage: F(A(0), 3), F(A(0, 5), 3), F(A(0, 2), 3)
+            (O(t^3), O(t^3), O(t^2))
         """
         pAdicZZpXElement.__init__(self, parent)
         self.relprec = 0
@@ -444,14 +453,16 @@ cdef class pAdicZZpXCRElement(pAdicZZpXElement):
                     _x = <pAdicZZpXCRElement>x
                     if _x.relprec < 0:
                         _x._normalize()
-                    if _x._is_exact_zero():
+                    if absprec is not infinity and aprec <= _x.ordp:
+                        self._set_inexact_zero(aprec)
+                    elif _x._is_exact_zero():
                         self._set_exact_zero()
                     elif _x._is_inexact_zero():
                         self._set_inexact_zero(_x.ordp)
                     else:
-                        if _x.relprec < rprec:
-                            rprec = _x.relprec
-                        self._set(&_x.unit, _x.ordp, rprec)
+                        if absprec is not infinity:
+                            rprec = min(rprec, aprec - _x.ordp)
+                        self._set(&_x.unit, _x.ordp, min(_x.relprec, rprec))
                 else:
                     # x is a pAdicZZpXCAElement
                     xordp = x.valuation()
