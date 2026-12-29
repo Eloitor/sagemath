@@ -971,6 +971,15 @@ class MPowerSeries(PowerSeries):
             sage: R.<a,b,c> = PowerSeriesRing(QQ)
             sage: R(3).quo_rem(2)
             (3/2 + O(a, b, c)^12, 0 + O(a, b, c)^12)
+
+        When the divisor starts at or beyond the cutoff, no quotient
+        coefficient is known::
+
+            sage: R.<x,y> = PowerSeriesRing(QQ)
+            sage: (1 + R.O(1)).quo_rem(x^2)
+            (0 + O(x, y)^0, 1 + O(x, y)^1)
+            sage: R.O(1).quo_rem(x^3)
+            (0 + O(x, y)^0, 0 + O(x, y)^1)
         """
         parent = self.parent()
         if other.parent() is not parent:
@@ -985,7 +994,7 @@ class MPowerSeries(PowerSeries):
             self = self.add_bigoh(precision)
             self_prec = self.prec()
         rem = parent.zero().add_bigoh(self_prec)
-        quo = parent.zero().add_bigoh(self_prec-other.valuation())
+        quo = parent.zero().add_bigoh(max(0, self_prec - other.valuation()))
         while self:
             # Loop invariants:
             # ``(the original value of self) - self == quo * other + rem``
