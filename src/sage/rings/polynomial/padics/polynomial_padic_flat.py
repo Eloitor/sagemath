@@ -48,6 +48,8 @@ class Polynomial_padic_flat(Polynomial_generic_dense, Polynomial_padic):
             if check:
                 m = infinity
                 zero = R(0)
+                if any(i < 0 for i in x):
+                    raise ValueError("polynomial exponents must be nonnegative")
                 n = max(x) if x else 0
                 v = [zero] * (n + 1)
                 for i, z in x.items():

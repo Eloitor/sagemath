@@ -61,6 +61,20 @@ class Polynomial_padic_capped_relative_dense(Polynomial_generic_cdv, Polynomial_
             sage: g2 = S(f)
             sage: 25*g2
             (5^2 + O(5^22))*y + 5^3 + O(5^23)
+
+        A polynomial cannot contain t⁻¹::
+
+            sage: K = Qp(3, 5)
+            sage: R.<t> = K[]
+            sage: R({0: 1, -1: 2})[0] == 2
+            Traceback (most recent call last):
+            ...
+            ValueError: polynomial exponents must be nonnegative
+            sage: S.<u> = ZpCA(3, 5)[]
+            sage: S({0: 1, -1: 2})
+            Traceback (most recent call last):
+            ...
+            ValueError: polynomial exponents must be nonnegative
         """
         Polynomial.__init__(self, parent, is_gen=is_gen)
         self._polygon = None
@@ -116,6 +130,8 @@ class Polynomial_padic_capped_relative_dense(Polynomial_generic_cdv, Polynomial_
             check = False
         elif isinstance(x, dict):
             zero = parentbr.zero()
+            if any(i < 0 for i in x):
+                raise ValueError("polynomial exponents must be nonnegative")
             n = max(x) if x else 0
             v = [zero] * (n + 1)
             for i, z in x.items():
