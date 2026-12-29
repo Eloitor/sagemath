@@ -273,7 +273,7 @@ class DirichletCharacter(MultiplicativeGroupElement):
         value of -1 directly using dlog and a large power of the image root
         of unity.
 
-        We use the following. Proposition: Suppose eps is a character mod
+        Over an integral domain we use the following. Suppose eps is a character mod
         `p^n`, where `p` is a prime. Then
         `\varepsilon(-1) = -1` if and only if `p = 2` and
         the factor of eps at 4 is nontrivial or `p > 2` and 2 does
@@ -283,6 +283,12 @@ class DirichletCharacter(MultiplicativeGroupElement):
 
             sage: chi = DirichletGroup(20).0; chi._DirichletCharacter__eval_at_minus_one()
             -1
+
+        TESTS::
+
+            sage: chi = DirichletGroup(3, Zmod(8), zeta=3)([3])
+            sage: chi(-1), chi.values()[-1], chi(-1)
+            (3, 3, 3)
         """
         D = self.decomposition()
         val = self.base_ring()(1)
@@ -290,6 +296,9 @@ class DirichletCharacter(MultiplicativeGroupElement):
             if e.modulus() % 2 == 0:
                 if e.modulus() % 4 == 0:
                     val *= e.values_on_gens()[0]  # first gen is -1 for 2-power modulus
+            elif not self.base_ring().is_integral_domain():
+                # There may be several elements of order two.
+                val *= e.values_on_gens()[0] ** (euler_phi(e.modulus()) // 2)
             elif (euler_phi(e.parent().modulus()) / e.order()) % 2:
                 val *= -1
         return val
