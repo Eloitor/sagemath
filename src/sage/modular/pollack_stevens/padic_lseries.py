@@ -376,10 +376,26 @@ class pAdicLseries(SageObject):
             sage: L = E.padic_lseries(5, implementation='pollackstevens', precision=4)
             sage: L._basic_integral(1,2)
             2*5^2 + 5^3 + O(5^4)
+
+        TESTS::
+
+            sage: # needs eclib
+            sage: E = EllipticCurve('11a1')
+            sage: L = E.padic_lseries(3, implementation='pollackstevens', precision=4)
+            sage: L._basic_integral(1, L.symbol().precision_relative())
+            Traceback (most recent call last):
+            ...
+            sage.rings.padics.precision_error.PrecisionError: Too many moments requested
+            sage: L._basic_integral(1, -1)
+            Traceback (most recent call last):
+            ...
+            ValueError: the degree must be nonnegative
         """
         symb = self.symbol()
         M = symb.precision_relative()
-        if j > M:
+        if j < 0:
+            raise ValueError("the degree must be nonnegative")
+        if j >= M:
             raise PrecisionError("Too many moments requested")
         p = self.prime()
         ap = symb.Tq_eigenvalue(p)
