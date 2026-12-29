@@ -8889,6 +8889,17 @@ cdef class Matrix(Matrix1):
             sage: P = A._echelon_in_place('scaled_partial_pivoting'); A
             [ 1.00 0.000  10.0]
             [0.000  1.00  1.00]
+
+        A vanishing column or row must not provide a pivot::
+
+            sage: # needs sage.rings.padics
+            sage: A = matrix(Qp(3), [[0, 1], [0, 0]])
+            sage: alg = 'scaled_partial_pivoting_valuation'
+            sage: A.echelon_form(algorithm=alg).pivots()
+            (1,)
+            sage: B = matrix(Qp(3), [[1, 1], [1, 1]])
+            sage: B.echelon_form(algorithm=alg).pivots()
+            (0,)
         """
         cdef Py_ssize_t start_row, c, r, nr, nc, i, best_r
         if self.fetch('in_echelon_form'):
@@ -8963,8 +8974,9 @@ cdef class Matrix(Matrix1):
                                 best_r = r
                 else:  # algorithm == 'scaled_partial_pivoting_valuation':
                     for r in range(start_row, nr):
-                        if scale_factors[r] is not None:
-                            abs_val = scale_factors[r] - A.get_unsafe(r, c).valuation()
+                        entry = A.get_unsafe(r, c)
+                        if entry:
+                            abs_val = scale_factors[r] - entry.valuation()
                             if max_abs_val is None or abs_val > max_abs_val:
                                 max_abs_val = abs_val
                                 best_r = r
