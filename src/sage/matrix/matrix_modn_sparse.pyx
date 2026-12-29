@@ -735,6 +735,21 @@ cdef class Matrix_modn_sparse(Matrix_sparse):
             [2 1]
             [5 4]
             [8 7]
+
+        Repeated columns are copied to all requested positions::
+
+            sage: A = matrix(GF(5), [[1, 2], [3, 4]], sparse=True)
+            sage: A.matrix_from_columns([1, 1, 0])
+            [2 2 1]
+            [4 4 3]
+            sage: A.matrix_from_columns([2])
+            Traceback (most recent call last):
+            ...
+            IndexError: column index out of range
+            sage: A.matrix_from_columns([-1])
+            Traceback (most recent call last):
+            ...
+            IndexError: column index out of range
         """
         cdef Py_ssize_t i,j
         cdef Matrix_modn_sparse A
@@ -745,13 +760,17 @@ cdef class Matrix_modn_sparse(Matrix_sparse):
 
         A = self.new_matrix(ncols = len(cols))
 
-        cols = dict(zip([int(e) for e in cols],range(len(cols))))
+        destinations = {}
+        for j, col in enumerate(cols):
+            if col < 0 or col >= self._ncols:
+                raise IndexError("column index out of range")
+            destinations.setdefault(col, []).append(j)
 
         for i from 0 <= i < self.nrows():
             row = self.rows[i]
             for j from 0 <= j < row.num_nonzero:
-                if int(row.positions[j]) in cols:
-                    set_entry(&A.rows[i], cols[int(row.positions[j])], row.entries[j])
+                for dest in destinations.get(row.positions[j], ()):
+                    set_entry(&A.rows[i], dest, row.entries[j])
         return A
 
     def _rank_det_linbox(self):
