@@ -1228,11 +1228,22 @@ class ModularSymbolsSpace(HeckeModule_free_module):
 
             sage: ModularSymbols(17, 2,sign=1).cuspidal_submodule()._q_expansion_basis_eigen(2, "a")
             [q + O(q^2)]
+
+        TESTS::
+
+            sage: chi = DirichletGroup(13).gen()^2
+            sage: M = ModularSymbols(chi, 2, sign=1).cuspidal_subspace()
+            sage: f = M.q_expansion_basis(5, algorithm='eigen')[0]
+            sage: f[2], M.hecke_matrix(2)[0,0]
+            (-zeta6 - 1, -zeta6 - 1)
         """
         if self.is_simple():
             # should we perhaps check at this point if self is new?
             f = self.q_eigenform(prec, names)
             R = PowerSeriesRing(self.base_ring(), 'q')
+            if self.rank() == 1:
+                # The coefficients already belong to the base field.
+                return [R(f)] if prec > 1 else []
             return [R([f[i][j] for i in range(prec)], prec)
                     for j in range(self.rank())]
         raise NotImplementedError
