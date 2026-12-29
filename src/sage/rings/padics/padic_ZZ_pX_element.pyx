@@ -615,6 +615,19 @@ def _test_preprocess_list(R, L):
         sage: T.<a> = Qp(5).extension(x^2 - 5)
         sage: _test_preprocess_list(T, [5^-1 + O(5)])
         ([1], -1, NTL modulus 25)
+
+    Exact zeros of different types need no change of scale::
+
+        sage: K.<a> = Qq(9, 8, implementation='NTL')
+        sage: K([QQ(0)]).valuation()
+        +Infinity
+        sage: L.<t> = Qp(3, 8).extension(polygen(ZZ)^2 - 3)
+        sage: L([QQ(0), L.base_ring().zero()]).valuation()
+        +Infinity
+        sage: L([QQ(0)], 3)
+        O(t^3)
+        sage: L([L.base_ring()(0, 2)])
+        O(t^4)
     """
     return preprocess_list(R(0), L)
 
@@ -632,7 +645,9 @@ cdef preprocess_list(pAdicZZpXElement elt, L):
     if not isinstance(L, list):
         raise TypeError("L must be a list")
     min_val, min_aprec, total_type = find_val_aprec(elt.prime_pow, L)
-    #return "a","b","c"
+    if min_val == big:
+        # All coefficients are exact zeros. The sentinel is not a shift.
+        return [], zero, None
     if total_type == two:
         # all integers
         return [ntl_ZZ(a) for a in L], zero, None
