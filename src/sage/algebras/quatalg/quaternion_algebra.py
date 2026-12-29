@@ -2095,11 +2095,27 @@ class QuaternionOrder(Parent):
             False
             sage: j/2 in O
             False
+
+        Over a number field the coefficients must be algebraic integers::
+
+            sage: K = QuadraticField(2, 'a')
+            sage: B = QuaternionAlgebra(K, -1, -1)
+            sage: i, j, k = B.gens()
+            sage: O = B.quaternion_order([1, i, j, k])
+            sage: i in O, B(K.gen())*i in O, i/2 in O
+            (True, True, False)
         """
         y = self.quaternion_algebra()(x)
-        if y not in self.unit_ideal():
-            raise TypeError(f'{x!r} does not lie in {self!r}')
-        return y
+        K = self.quaternion_algebra().base_ring()
+        if K is not QQ and K in NumberFields():
+            M = matrix(K, [b.coefficient_tuple() for b in self.basis()])
+            coords = M.solve_left(vector(K, y.coefficient_tuple()))
+            O = K.maximal_order()
+            if all(a in O for a in coords):
+                return y
+        elif y in self.unit_ideal():
+            return y
+        raise TypeError(f'{x!r} does not lie in {self!r}')
 
     def one(self):
         r"""
