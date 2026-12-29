@@ -1016,6 +1016,16 @@ class ModularFormsSpace(hecke.HeckeModule_generic):
             sage: M = ModularForms(13, 4)
             sage: M(M([1, 2, 3, 4, 5]), check=True)
             4 + 6*q + 47*q^2 + 143*q^3 + 358*q^4 + 630*q^5 + O(q^6)
+
+        Regression test::
+
+            sage: f = CuspForms(1, 24).gen(0)
+            sage: CuspForms(1, 12)(f) == CuspForms(1, 12).gen(0)
+            Traceback (most recent call last):
+            ...
+            ValueError: modular forms must have the same weight
+            sage: CuspForms(1, 12)(f - f)
+            0
         """
         if isinstance(x, ModularFormElement):
 
@@ -1025,6 +1035,9 @@ class ModularFormsSpace(hecke.HeckeModule_generic):
                 f._set_parent(self)
                 return f
 
+            if (x.weight() != self.weight() and x
+                    and not self.base_ring().characteristic()):
+                raise ValueError("modular forms must have the same weight")
             if x.parent().ambient() == self:
                 return self(x.element())
 
