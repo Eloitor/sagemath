@@ -187,9 +187,22 @@ class EisensteinExtensionGeneric(pAdicExtensionGeneric):
             sage: B.<t> = A.ext(x^2 + 7)                                                # needs sage.libs.ntl
             sage: B.uniformizer_pow(5)                                                  # needs sage.libs.ntl
             t^5 + O(t^25)
+
+        Negative powers require a field::
+
+            sage: S.<s> = ZpCR(3, 8).extension(polygen(ZZ)^2 - 3)
+            sage: S.uniformizer_pow(-1)
+            Traceback (most recent call last):
+            ...
+            ValueError: negative valuation
+            sage: L = S.fraction_field()
+            sage: L.uniformizer_pow(-1) * L.uniformizer() == 1
+            True
         """
         if n is infinity:
             return self(0)
+        if n < 0 and not self.is_field():
+            raise ValueError("negative valuation")
         return self(1) << n
 
     def uniformizer(self):
