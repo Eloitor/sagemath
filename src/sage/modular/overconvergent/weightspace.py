@@ -385,9 +385,18 @@ class WeightCharacter(Element):
             (1 + 2*11 + 11^2 + O(11^20), 7)
             sage: W(1 + 2*11 + O(11^5), 4, algebraic = False).values_on_gens()
             (1 + 2*11 + O(11^5), 4)
+
+        TESTS::
+
+            sage: K = Qp(3, 40)
+            sage: k = pAdicWeightSpace(3, K)(K(4), 1, algebraic=False)
+            sage: k.values_on_gens()[0].precision_absolute()
+            40
         """
 
-        return ( self(self.parent()._param), self.teichmuller_type())
+        if isinstance(self, ArbitraryWeight):
+            return self.w, self.teichmuller_type()
+        return self(self.parent()._param), self.teichmuller_type()
 
     def is_trivial(self) -> bool:
         r"""
