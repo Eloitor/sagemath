@@ -2915,8 +2915,14 @@ class DirichletGroup_class(WithEqualityById, Parent):
             1
             sage: DirichletGroup(37).exponent()
             36
+
+        TESTS::
+
+            sage: G = DirichletGroup(3, CyclotomicField(4), zeta_order=4)
+            sage: G.order(), G.exponent()
+            (2, 2)
         """
-        return self.zeta_order()
+        return gcd(self.zeta_order(), self.integers_mod().unit_group_exponent())
 
     @cached_method
     def _automorphisms(self):
