@@ -562,6 +562,8 @@ class QuasiModularFormsElement(ModuleElement):
             2
             sage: (QM.0 * QM.1 + QM.2).weight()
             6
+            sage: QM.zero().weight(), QM.zero().weights_list()
+            (0, [0])
             sage: QM(1/2).weight()
             0
             sage: (QM.0).degree()
@@ -571,6 +573,8 @@ class QuasiModularFormsElement(ModuleElement):
             ...
             ValueError: the given graded quasiform is not an homogeneous element
         """
+        if self.is_zero():
+            return ZZ.zero()
         if self.is_homogeneous():
             return (self._polynomial.leading_coefficient().weight()
                     + 2*self._polynomial.degree())
