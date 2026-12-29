@@ -958,6 +958,14 @@ class BruhatTitsTree(SageObject, UniqueRepresentation):
             (a + 1) + O(5^19)
             sage: gz.valuation() == 0                                                   # needs sage.rings.padics
             True
+
+        A rational prefix alone does not determine the vertex::
+
+            sage: # needs sage.rings.padics
+            sage: T.find_containing_affinoid((1 + 5^3*a).add_bigoh(2))
+            Traceback (most recent call last):
+            ...
+            PrecisionError: no non-rational digit is known
         """
         # Assume z belongs to some extension of QQp.
         p = self._p
@@ -966,6 +974,8 @@ class BruhatTitsTree(SageObject, UniqueRepresentation):
         a = 0
         pn = 1
         val = z.valuation()
+        if not z:
+            raise PrecisionError("no non-rational digit is known")
         L = [0 for _ in range(val)]
 
         L.extend(z.expansion())
@@ -976,6 +986,8 @@ class BruhatTitsTree(SageObject, UniqueRepresentation):
                 if len(L[n]) > 0:
                     a += pn * L[n][0]
             pn *= p
+        else:
+            raise PrecisionError("no non-rational digit is known")
         return self.vertex(self._Mat_22([pn, a, 0, 1]))
 
     def find_geodesic(self, v1, v2, normalized=True):
