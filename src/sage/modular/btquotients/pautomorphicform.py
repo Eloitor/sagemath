@@ -1510,8 +1510,24 @@ class pAdicAutomorphicFormElement(ModuleElement):
             sage: X = BruhatTitsQuotient(17,3)
             sage: A = X.padic_automorphic_forms(2,prec=10)
             sage: TestSuite(A.an_element()).run()
+
+        TESTS::
+
+            sage: X = BruhatTitsQuotient(3, 5)
+            sage: A = X.padic_automorphic_forms(2, prec=10)
+            sage: v = [0]*len(X.get_list()) + [1]
+            sage: A(v) == A.zero(), bool(A(v))
+            Traceback (most recent call last):
+            ...
+            ValueError: expected 4 values on oriented edges
+            sage: A([])
+            Traceback (most recent call last):
+            ...
+            ValueError: expected 4 values on oriented edges
         """
         self._num_generators = len(parent._list)
+        if len(vec) != self._num_generators:
+            raise ValueError(f"expected {self._num_generators} values on oriented edges")
         self._cached_values = {}
         self._R = Qp(parent.prime(), prec=parent._prec)
         self._value = [parent._U(v) for v in vec]
