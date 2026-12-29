@@ -252,6 +252,9 @@ class DirichletCharacter(MultiplicativeGroupElement):
                 if any(u * v for u, v in zip(x, orders)):
                     raise ValueError("values (= {} modulo {}) must have additive orders dividing {}, respectively"
                                      .format(x, parent.zeta_order(), orders))
+                if not x.is_immutable():
+                    x = x.__copy__()
+                    x.set_immutable()
                 self.element.set_cache(x)
             else:
                 R = parent.base_ring()
@@ -261,6 +264,9 @@ class DirichletCharacter(MultiplicativeGroupElement):
                                      .format(x, orders))
                 self.values_on_gens.set_cache(x)
         elif isinstance(x, free_module_element.FreeModuleElement):
+            if not x.is_immutable():
+                x = x.__copy__()
+                x.set_immutable()
             self.element.set_cache(x)
         else:
             self.values_on_gens.set_cache(x)
@@ -2148,6 +2154,13 @@ class DirichletCharacter(MultiplicativeGroupElement):
             one of these methods needs to be set for the other method to work properly,
             these caches have to be stored when pickling an instance of
             :class:`DirichletCharacter`.
+
+        TESTS::
+
+            sage: G = DirichletGroup(5, QQ)
+            sage: chi = G.gen()
+            sage: chi.element().is_immutable(), G([-1]).element().is_immutable()
+            (True, True)
         """
         P = self.parent()
         M = P._module
