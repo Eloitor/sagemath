@@ -829,6 +829,10 @@ class QuasiModularFormsElement(ModuleElement):
              -9165872520,
              -32250917496,
              -96383477232]
+            sage: E2.coefficients(int(2))
+            [-24, -72]
+            sage: E2.coefficients(iter([2, 0, 2]))
+            [-72, 1, -72]
             sage: g.coefficients([3, 7])
             [210336, -2063087808]
         """
@@ -836,8 +840,10 @@ class QuasiModularFormsElement(ModuleElement):
             self.__coefficients
         except AttributeError:
             self.__coefficients = {}
-        if isinstance(X, Integer):
-            X = list(range(1, X + 1))
+        if isinstance(X, (int, Integer)):
+            X = range(1, X + 1)
+        else:
+            X = list(X)
         Y = [n for n in X if n not in self.__coefficients]
         v = self._compute(Y)
         for i in range(len(v)):
