@@ -3047,11 +3047,12 @@ class BruhatTitsQuotient(SageObject, UniqueRepresentation):
             sage: M.set_immutable()
             sage: X._find_equivalent_vertex(M)[-1] in X.get_vertex_list()
             True
+            sage: X._find_equivalent_vertex(M, V=[])
+            (0, None)
         """
-        try:
-            return self._cached_vertices[v0]
-        except KeyError:
-            pass
+        cached = self._cached_vertices.get(v0)
+        if cached is not None and (V is None or any(v is cached[1] for v in V)):
+            return cached
         if V is None:
             V = self.get_vertex_list()
         if valuation is None:
