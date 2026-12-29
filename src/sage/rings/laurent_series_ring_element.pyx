@@ -521,8 +521,17 @@ cdef class LaurentSeries(AlgebraElement):
             sage: f = -5/t^(10) + t + t^2 - 10/3*t^3
             sage: hash(f)  # random
             -3700306575898560102
+
+        The polynomial and its Laurent expansion represent the same generator::
+
+            sage: L.<t> = LaurentSeriesRing(QQ)
+            sage: p = QQ['t'].gen()
+            sage: t == p, t in {p}
+            (True, True)
         """
-        return hash(self.__u) ^ self.__n
+        if self.__n == 0:
+            return hash(self.__u)
+        return hash(self.laurent_polynomial())
 
     def __getitem__(self, i):
         """
