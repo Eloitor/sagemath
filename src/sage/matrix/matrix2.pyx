@@ -8718,6 +8718,14 @@ cdef class Matrix(Matrix1):
             [  5   8 510 316]
             sage: E == T * A
             True
+
+        A generic kernel computation needs the reduced echelon form even
+        after a request for forward elimination only::
+
+            sage: A = matrix(GF(2), [[1, 1, 1], [0, 1, 1]])
+            sage: E = A.echelon_form(reduced=False)
+            sage: A * A.right_kernel_matrix(algorithm='generic').T == 0
+            True
         """
         cdef bint transformation = ('transformation' in kwds and kwds['transformation'])
         x = self.fetch('echelon_form')
@@ -8734,7 +8742,8 @@ cdef class Matrix(Matrix1):
         else:
             v = E.echelonize(algorithm=algorithm, cutoff=cutoff, **kwds)
         E.set_immutable()  # so we can cache the echelon form.
-        self.cache('echelon_form', E)
+        if kwds.get('reduced', True):
+            self.cache('echelon_form', E)
         if v is not None:
             self.cache('echelon_transformation', v)
         self.cache('pivots', E.pivots())

@@ -1431,6 +1431,14 @@ cdef class Matrix_mod2_dense(matrix_dense.Matrix_dense):   # dense or sparse
         REFERENCES:
 
         - [Bar2006]_
+
+        Forward elimination may still require back substitution::
+
+            sage: A = matrix(GF(2), [[1, 1], [0, 1]])
+            sage: A.echelonize(reduced=False)
+            sage: A.echelonize()
+            sage: A.is_one()
+            True
         """
         if self._nrows == 0 or self._ncols == 0:
             self.cache('in_echelon_form',True)
@@ -1456,7 +1464,7 @@ cdef class Matrix_mod2_dense(matrix_dense.Matrix_dense):   # dense or sparse
             m4ri_sig_unblock()
             sig_off()
 
-            self.cache('in_echelon_form',True)
+            self.cache('in_echelon_form' if reduced else 'in_unreduced_echelon_form', True)
             self.cache('rank', r)
             self.cache('pivots', tuple(self._pivots()))
 
@@ -1480,7 +1488,7 @@ cdef class Matrix_mod2_dense(matrix_dense.Matrix_dense):   # dense or sparse
             m4ri_sig_unblock()
             sig_off()
 
-            self.cache('in_echelon_form',True)
+            self.cache('in_echelon_form' if reduced else 'in_unreduced_echelon_form', True)
             self.cache('rank', r)
             self.cache('pivots', tuple(self._pivots()))
 
@@ -1495,7 +1503,7 @@ cdef class Matrix_mod2_dense(matrix_dense.Matrix_dense):   # dense or sparse
             m4ri_sig_unblock()
             sig_off()
 
-            self.cache('in_echelon_form',True)
+            self.cache('in_echelon_form' if reduced else 'in_unreduced_echelon_form', True)
             self.cache('rank', r)
             self.cache('pivots', tuple(self._pivots()))
 
@@ -1529,8 +1537,8 @@ cdef class Matrix_mod2_dense(matrix_dense.Matrix_dense):   # dense or sparse
             sage: E._pivots()
             [1, 2, 3, 4]
         """
-        if not self.fetch('in_echelon_form'):
-            raise RuntimeError("self must be in reduced row echelon form first.")
+        if not (self.fetch('in_echelon_form') or self.fetch('in_unreduced_echelon_form')):
+            raise RuntimeError("self must be in row echelon form first.")
         pivots = []
         cdef Py_ssize_t i, j, nc
         nc = self._ncols

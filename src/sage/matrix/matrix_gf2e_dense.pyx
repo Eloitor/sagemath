@@ -1135,6 +1135,14 @@ cdef class Matrix_gf2e_dense(matrix_dense.Matrix_dense):
             True
             sage: all(r[r.nonzero_positions()[0]] == 1 for r in B.rows() if r)
             True
+
+        A second call can request full reduction::
+
+            sage: A = matrix(GF(4, 'a'), [[1, 1], [0, 1]])
+            sage: A.echelonize(algorithm='naive', reduced=False)
+            sage: A.echelonize()
+            sage: A.is_one()
+            True
         """
         if self._nrows == 0 or self._ncols == 0:
             self.cache('in_echelon_form',True)
@@ -1184,7 +1192,7 @@ cdef class Matrix_gf2e_dense(matrix_dense.Matrix_dense):
         else:
             raise ValueError("No algorithm '%s'." % algorithm)
 
-        self.cache('in_echelon_form',True)
+        self.cache('in_echelon_form' if reduced else 'in_unreduced_echelon_form', True)
         self.cache('rank', r)
         self.cache('pivots', self._pivots())
 
@@ -1199,8 +1207,8 @@ cdef class Matrix_gf2e_dense(matrix_dense.Matrix_dense):
             sage: A.pivots()  # indirect doctest
             (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14)
         """
-        if not self.fetch('in_echelon_form'):
-            raise ValueError("self must be in reduced row echelon form first.")
+        if not (self.fetch('in_echelon_form') or self.fetch('in_unreduced_echelon_form')):
+            raise ValueError("self must be in row echelon form first.")
         pivots = []
         cdef Py_ssize_t i, j, nc
         nc = self._ncols
