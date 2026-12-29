@@ -1246,13 +1246,25 @@ class GammaH_class(CongruenceSubgroup):
             19
             sage: Gamma1(33).dimension_new_cusp_forms(2,p=11)
             21
+
+        At level 44 the old subspaces from level 22 meet in the image of level 11::
+
+            sage: G = Gamma0(44)
+            sage: G.dimension_cusp_forms(), G.dimension_new_cusp_forms(p=2)
+            (4, 1)
+            sage: Gamma1(44).dimension_new_cusp_forms(p=2)
+            25
         """
         N = self.level()
         if p == 0 or N % p:
             return sum(H.dimension_cusp_forms(k) * mumu(N // H.level())
                        for H in self.divisor_subgroups())
-        return self.dimension_cusp_forms(k) - \
-            2 * self.restrict(N // p).dimension_new_cusp_forms(k)
+        # The two degeneracy maps from N/p have an intersection
+        # coming from N/p^2 when p^2 divides N.
+        dim = self.dimension_cusp_forms(k) - 2 * self.restrict(N // p).dimension_cusp_forms(k)
+        if N % (p*p) == 0:
+            dim += self.restrict(N // (p*p)).dimension_cusp_forms(k)
+        return dim
 
     def image_mod_n(self):
         r"""
