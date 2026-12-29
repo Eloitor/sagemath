@@ -116,6 +116,17 @@ from sage.structure.element cimport AlgebraElement, RingElement
 from sage.structure.richcmp cimport richcmp
 
 
+cdef void _check_taylor_constant(c) except *:
+    """Check that the constant is zero to the precision of the base ring."""
+    from sage.rings.abc import pAdicField, pAdicRing
+    K = parent(c)
+    if isinstance(K, (pAdicField, pAdicRing)):
+        # In a capped absolute ring even K.zero() has finite precision.
+        if c.precision_absolute() < K.zero().precision_absolute():
+            from sage.rings.padics.precision_error import PrecisionError
+            raise PrecisionError("the constant term is not known to be zero")
+
+
 cdef class PowerSeries(AlgebraElement):
     """
     A power series. Base class of univariate and
@@ -2003,6 +2014,16 @@ cdef class PowerSeries(AlgebraElement):
 
             sage: cos(a^2 + T.O(5))
             1 - 1/2*a^4 + O(a, b)^5
+
+        The input permits the constant 2::
+
+            sage: K = Qp(2, 5)
+            sage: S.<t> = PowerSeriesRing(K)
+            sage: f = S([K(0, 1), 1], prec=4)
+            sage: f.cos(prec=1)[0]
+            Traceback (most recent call last):
+            ...
+            PrecisionError: the constant term is not known to be zero
         """
         R = self.parent()
 
@@ -2010,6 +2031,7 @@ cdef class PowerSeries(AlgebraElement):
         if not c.is_zero():
             raise ValueError('can only apply cos to formal power '
                              'series with zero constant term')
+        _check_taylor_constant(c)
         x = self
         val = x.valuation()
         assert val >= 1
@@ -2086,6 +2108,18 @@ cdef class PowerSeries(AlgebraElement):
 
             sage: sin(a^2 + T.O(5))
             a^2 + O(a, b)^5
+
+        The coefficient of t in sin(3+t) is cos(3), which is 1 − 9/2 modulo 27::
+
+            sage: K = Qp(3, 5)
+            sage: S.<t> = PowerSeriesRing(K)
+            sage: f = S([K(0, 1), 1], prec=4)
+            sage: f.sin(prec=2)[1]
+            Traceback (most recent call last):
+            ...
+            PrecisionError: the constant term is not known to be zero
+            sage: t.sin(prec=2)[1] == 1
+            True
         """
         R = self.parent()
 
@@ -2093,6 +2127,7 @@ cdef class PowerSeries(AlgebraElement):
         if not c.is_zero():
             raise ValueError('can only apply sin to formal power '
                              'series with zero constant term')
+        _check_taylor_constant(c)
         val = self.valuation()
         assert val >= 1
 
@@ -2241,6 +2276,7 @@ cdef class PowerSeries(AlgebraElement):
         if not c.is_zero():
             raise ValueError('can only apply sinh to formal power '
                              'series with zero constant term')
+        _check_taylor_constant(c)
         val = self.valuation()
         assert val >= 1
 
@@ -2320,6 +2356,16 @@ cdef class PowerSeries(AlgebraElement):
 
             sage: cosh(a^2 + T.O(5))
             1 + 1/2*a^4 + O(a, b)^5
+
+        The constant could be 3::
+
+            sage: K = Qp(3, 5)
+            sage: S.<t> = PowerSeriesRing(K)
+            sage: f = S([K(0, 1), 1], prec=4)
+            sage: f.cosh(prec=1)[0]
+            Traceback (most recent call last):
+            ...
+            PrecisionError: the constant term is not known to be zero
         """
         R = self.parent()
 
@@ -2327,6 +2373,7 @@ cdef class PowerSeries(AlgebraElement):
         if not c.is_zero():
             raise ValueError('can only apply cosh to formal power '
                              'series with zero constant term')
+        _check_taylor_constant(c)
         x = self
         val = x.valuation()
         assert val >= 1
