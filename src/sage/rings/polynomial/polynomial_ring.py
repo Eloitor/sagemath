@@ -401,6 +401,11 @@ class PolynomialRing_generic(Ring):
             λ^2
         """
         C = self.element_class
+        if kwds and isinstance(self, (PolynomialRing_dense_padic_ring_capped_relative,
+                                       PolynomialRing_dense_padic_field_capped_relative)):
+            # Apply precision bounds after conversion, including on the fast
+            # paths for lists, scalars and elements of this same parent.
+            return C(self, self(x, check=check), **kwds)
         if isinstance(x, (list, tuple)):
             return C(self, x, check=check, is_gen=False, construct=construct)
         if isinstance(x, range):

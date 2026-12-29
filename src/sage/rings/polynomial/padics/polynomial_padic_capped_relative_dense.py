@@ -243,54 +243,46 @@ class Polynomial_padic_capped_relative_dense(Polynomial_generic_cdv, Polynomial_
 
     def _adjust_prec_info(self, absprec=infinity, relprec=infinity):
         r"""
-        Assumes that self._poly, self._val and self._relprec are set initially and adjusts self._val and self._relprec to the termwise minimum of absprec and relprec.
+        Bound coefficient precisions without changing the source polynomial.
+
+        Bounds are scalars or lists indexed by degree. Missing entries in
+        a list leave that bound unspecified.
+
+        TESTS::
+
+            sage: R.<t> = Zp(3, 5)[]
+            sage: f = R([1, 3])
+            sage: R(f, absprec=[2], relprec=2).precision_absolute()
+            [2, 3]
+            sage: f.precision_absolute()
+            [5, 6]
+            sage: R([1, R.base_ring()(0, 2)], absprec=4).precision_absolute()
+            [4, 2]
+
+        An absolute bound of two reduces both coefficients modulo 9::
+
+            sage: K = Qp(3, 5)
+            sage: R.<t> = K[]
+            sage: R([1, 3], absprec=2).precision_absolute()
+            [2, 2]
+
+        The term 3t² has valuation one in its coefficient::
+
+            sage: K = Qp(3, 5)
+            sage: R.<t> = K[]
+            sage: R({0: 1, 2: 3}, relprec=2).precision_absolute()
+            [2, +Infinity, 3]
         """
-        return
+        def bound(limit, i):
+            if isinstance(limit, (list, tuple)):
+                return limit[i] if i < len(limit) else infinity
+            return limit
 
-#         min = sage.rings.padics.misc.min
-#         slen = len(self._relprec)
-#         if isinstance(absprec, list):
-#             alen = len(absprec)
-#         elif absprec is infinity:
-#             alen = 0
-#             absprec = []
-#         else:
-#             alen = 1
-#         if isinstance(relprec, list):
-#             rlen = len(relprec)
-#         elif relprec is infinity:
-#             rlen = 0
-#             relprec = []
-#         else:
-#             rlen = 1
-#         preclen = max(slen, rlen, alen)
-#         if not isinstance(absprec, list):
-#             absprec = [absprec] * preclen
-#         if not isinstance(relprec, list):
-#             relprec = [relprec] * preclen
-#         vallist = [c.valuation(self.base_ring().prime()) + self._val for c in self._poly.list()] #######
-#         vmin = min(vallist)
-#         amin = min(absprec)
-#         if amin < vmin:
-#             vmin = amin
-#         if vmin < self._val:
-#             vadjust =
-
-#         if not isinstance(absprec, list):
-#             self._val = min(vallist + [absprec])
-#             absprec = [absprec] * preclen
-#         else:
-#             self._val = padics.misc.min(vallist + absprec)
-#             absprec = absprec + [infinity] * (preclen - len(absprec))
-#         if self._val is infinity:
-#             self._relprec = []
-#             return
-#         if not isinstance(relprec, list):
-#             relprec = [relprec] * preclen
-#         else:
-#             relprec = relprec + [parent.base_ring().precision_cap()] * (preclen - len(relprec))
-#         self._relprec = [min(a, v + r) - self._val for (a, r, v) in zip(absprec, relprec, vallist)]
-# Remember to normalize at the end if self._normalized is true because you need to reduce mod p^n
+        K = self.base_ring()
+        coeffs = [K(c, absprec=bound(absprec, i), relprec=bound(relprec, i))
+                  for i, c in enumerate(self.list(copy=False))]
+        # Recompute the common valuation and the integer representative.
+        self.__init__(self.parent(), coeffs, check=False)
 
     def _getprecpoly(self, n):
         one = Integer(1)
