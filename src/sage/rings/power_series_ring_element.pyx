@@ -2003,7 +2003,15 @@ cdef class PowerSeries(AlgebraElement):
 
             sage: cos(a^2 + T.O(5))
             1 - 1/2*a^4 + O(a, b)^5
+
+        Neither the argument nor the requested output contains a known coefficient::
+
+            sage: A.<x> = PowerSeriesRing(QQ)
+            sage: O(x^0).cos(prec=0)
+            O(x^0)
         """
+        if prec == 0 or self.prec() == 0:
+            return self.add_bigoh(0)
         R = self.parent()
 
         c = self[0]
@@ -2087,6 +2095,8 @@ cdef class PowerSeries(AlgebraElement):
             sage: sin(a^2 + T.O(5))
             a^2 + O(a, b)^5
         """
+        if prec == 0 or self.prec() == 0:
+            return self.add_bigoh(0)
         R = self.parent()
 
         c = self[0]
@@ -2170,7 +2180,15 @@ cdef class PowerSeries(AlgebraElement):
 
             sage: tan(a^2 + T.O(5))
             a^2 + O(a, b)^5
+
+        At precision zero the truncated cosine has lost its constant term::
+
+            sage: A.<x> = PowerSeriesRing(QQ)
+            sage: x.tan(prec=0)
+            O(x^0)
         """
+        if prec == 0 or self.prec() == 0:
+            return self.add_bigoh(0)
         if not self[0].is_zero():
             raise ValueError('can only apply tan to formal power '
                              'series with zero constant term')
@@ -2235,6 +2253,8 @@ cdef class PowerSeries(AlgebraElement):
             sage: sinh(a^2 + T.O(5))
             a^2 + O(a, b)^5
         """
+        if prec == 0 or self.prec() == 0:
+            return self.add_bigoh(0)
         R = self.parent()
 
         c = self[0]
@@ -2321,6 +2341,8 @@ cdef class PowerSeries(AlgebraElement):
             sage: cosh(a^2 + T.O(5))
             1 + 1/2*a^4 + O(a, b)^5
         """
+        if prec == 0 or self.prec() == 0:
+            return self.add_bigoh(0)
         R = self.parent()
 
         c = self[0]
@@ -2406,6 +2428,8 @@ cdef class PowerSeries(AlgebraElement):
             sage: tanh(a^2 + T.O(5))
             a^2 + O(a, b)^5
         """
+        if prec == 0 or self.prec() == 0:
+            return self.add_bigoh(0)
         if not self[0].is_zero():
             raise ValueError('can only apply tanh to formal power '
                              'series with zero constant term')
