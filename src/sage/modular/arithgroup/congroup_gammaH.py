@@ -253,10 +253,24 @@ class GammaH_class(CongruenceSubgroup):
             Traceback (most recent call last):
             ...
             ValueError: M (=11) must be a multiple of the level (33) of self
+
+        For a trivial diagonal subgroup the preimage can still be nontrivial::
+
+            sage: G = Gamma1(3).extend(9)
+            sage: [4, 3, 9, 7] in G, G.index()
+            (True, 24)
+            sage: Gamma1(3).extend(12) == GammaH(12, [7])
+            True
         """
         M = ZZ(M)
         if M % self.level():
             raise ValueError("M (=%s) must be a multiple of the level (%s) of self" % (M, self.level()))
+        from .congroup_gamma1 import Gamma1_class
+        if isinstance(self, Gamma1_class) and M != self.level():
+            # The preimage of the trivial subgroup consists of all
+            # units congruent to 1 modulo the original level.
+            lifts = [a for a in range(1, M, self.level()) if gcd(a, M) == 1]
+            return GammaH_constructor(M, lifts)
         return self._new_group_from_level(M)
 
     def __reduce__(self) -> tuple:
