@@ -532,8 +532,16 @@ class MPowerSeriesRing_generic(PowerSeriesRing_generic, Nonexact):
             65537
             sage: S.change_ring(GF(5))                                                  # needs sage.rings.finite_rings
             Multivariate Power Series Ring in x, y over Finite Field of size 5
+
+        Changing coefficients preserves the chosen term order and storage::
+
+            sage: S = PowerSeriesRing(ZZ, 'x,y', order='deglex', sparse=True)
+            sage: T = S.change_ring(QQ)
+            sage: T.term_order() == S.term_order(), T.is_sparse()
+            (True, True)
         """
-        return PowerSeriesRing(R, names=self.variable_names(), default_prec=self.default_prec())
+        return PowerSeriesRing(R, names=self.variable_names(), order=self.term_order(),
+                               default_prec=self.default_prec(), sparse=self.is_sparse())
 
     def remove_var(self, *var):
         """
