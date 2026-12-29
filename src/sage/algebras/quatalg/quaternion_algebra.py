@@ -2010,6 +2010,19 @@ class QuaternionOrder(Parent):
         TESTS::
 
             sage: TestSuite(R).run()
+
+        Regression test::
+
+            sage: K = QuadraticField(2, 'a')
+            sage: B = QuaternionAlgebra(K, -1, -1)
+            sage: i, j, k = B.gens()
+            sage: O = B.quaternion_order([1, i, j + K.gen()*k, k])
+            sage: O.basis()[2] == j + K.gen()*k
+            True
+            sage: B.quaternion_order([1, i, j, K.gen()*k])
+            Traceback (most recent call last):
+            ...
+            ValueError: given lattice must be a ring
         """
         if check:
             # right data type
@@ -2059,8 +2072,8 @@ class QuaternionOrder(Parent):
                         raise ValueError("lattice must contain 1")
 
                     # check if multiplicatively closed
-                    Y = matrix(QQ, 16, 4, [(x*y).coefficient_tuple()
-                                           for x in basis for y in basis])
+                    Y = matrix(A.base_ring(), 16, 4,
+                               [(x*y).coefficient_tuple() for x in basis for y in basis])
                     X = M.solve_left(Y)
                     if any(a not in O for x in X for a in x):
                         raise ValueError("given lattice must be a ring")
