@@ -143,7 +143,6 @@ from sage.rings.rational import Rational
 from sage.rings.rational_field import QQ
 from sage.rings.real_double import RDF
 from sage.rings.real_lazy import CLF, RLF
-from sage.rings.real_mpfr import RR
 from sage.structure.category_object import normalize_names
 from sage.structure.element import Element
 from sage.structure.factorization import Factorization
@@ -9646,18 +9645,26 @@ class NumberField_absolute(NumberField_generic):
             (-1, -1, -1, -1)
             sage: f(7)
             (1.94591014905531, 1.94591014905531, 1.94591014905531, 1.94591014905531)
-        """
-        def closure_map(x, prec=53):
-            """
-            The function closure of the logarithmic embedding.
-            """
-            K = self
-            K_embeddings = K.places(prec)
-            r1, r2 = K.signature()
-            r = r1 + r2 - 1
 
-            from sage.rings.real_mpfr import RealField
-            Reals = RealField(prec)
+        The target and the places use the requested precision::
+
+            sage: K = QuadraticField(2, 'a')
+            sage: f = K.logarithmic_embedding(150)
+            sage: f.codomain().base_ring().precision(), f(2).base_ring().precision()
+            (150, 150)
+            sage: abs(sum(f(K.gen() + 1))) < 2^-130
+            True
+            sage: L = K.extension(polygen(ZZ)^2 - 3, 'b')
+            sage: L.logarithmic_embedding(150)(2).base_ring().precision()
+            150
+        """
+        from sage.rings.real_mpfr import RealField
+        Reals = RealField(prec)
+        K_embeddings = self.places(prec=prec)
+        r1, r2 = self.signature()
+        r = r1 + r2 - 1
+
+        def closure_map(x):
 
             if x == 0:
                 return vector([-1 for _ in range(r + 1)])
@@ -9672,7 +9679,7 @@ class NumberField_absolute(NumberField_generic):
 
             return vector(x_logs)
 
-        hom = Hom(self, VectorSpace(RR, len(closure_map(self(0), prec))), Sets())
+        hom = Hom(self, VectorSpace(Reals, r + 1), Sets())
         return hom(closure_map)
 
     def places(self, all_complex=False, prec=None):

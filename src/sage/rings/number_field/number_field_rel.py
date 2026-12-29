@@ -107,7 +107,6 @@ from sage.rings.number_field.order import (
 from sage.rings.polynomial import polynomial_element
 from sage.rings.polynomial.polynomial_ring_constructor import PolynomialRing
 from sage.rings.rational_field import QQ
-from sage.rings.real_mpfr import RR
 from sage.structure.factorization import Factorization
 from sage.structure.sequence import Sequence
 
@@ -2159,17 +2158,13 @@ class NumberField_relative(NumberField_generic):
             (2.19722457733622, 2.19722457733622, 2.19722457733622, 2.19722457733622,
             2.19722457733622, 2.19722457733622, 2.19722457733622, 2.19722457733622)
         """
-        def closure_map(x, prec=53):
-            """
-            The function closure of the logarithmic embedding.
-            """
-            K = self
-            K_embeddings = K.places(prec)
-            r1, r2 = K.signature()
-            r = r1 + r2 - 1
+        from sage.rings.real_mpfr import RealField
+        Reals = RealField(prec)
+        K_embeddings = self.places(prec=prec)
+        r1, r2 = self.signature()
+        r = r1 + r2 - 1
 
-            from sage.rings.real_mpfr import RealField
-            Reals = RealField(prec)
+        def closure_map(x):
 
             if x == 0:
                 return vector([-1 for _ in range(r + 1)])
@@ -2184,7 +2179,7 @@ class NumberField_relative(NumberField_generic):
 
             return vector(x_logs)
 
-        hom = Hom(self, VectorSpace(RR, len(closure_map(self(0), prec))), Sets())
+        hom = Hom(self, VectorSpace(Reals, r + 1), Sets())
         return hom(closure_map)
 
     def places(self, all_complex=False, prec=None):
