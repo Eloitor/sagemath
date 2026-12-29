@@ -2674,8 +2674,18 @@ class DirichletGroup_class(WithEqualityById, Parent):
             sage: D.change_ring(f)
             Group of Dirichlet characters modulo 5 with values in
              Complex Field with 53 bits of precision
+
+        Regression test::
+
+            sage: G = DirichletGroup(5, QQ)
+            sage: G.change_ring(CyclotomicField(4), zeta_order=2).order()
+            2
+            sage: K = CyclotomicField(4)
+            sage: G = DirichletGroup(5, QQ, zeta=-1)
+            sage: G.change_ring(K, zeta=K.gen()).zeta_order()
+            4
         """
-        if zeta is None and self._zeta is not None:
+        if zeta is None and zeta_order is None and self._zeta is not None:
             # A root of unity was explicitly given; we use it over the
             # new base ring as well.
             zeta = self._zeta
@@ -2686,10 +2696,6 @@ class DirichletGroup_class(WithEqualityById, Parent):
                 p = R.characteristic()
                 if p == 0 or p.gcd(self._zeta_order) == 1:
                     zeta_order = self._zeta_order
-        else:
-            # No root of unity specified; use the same zeta_order
-            # (which may still be None).
-            zeta_order = self._zeta_order
         # Map zeta to the new parent
         if zeta is not None:
             zeta = R(zeta)
