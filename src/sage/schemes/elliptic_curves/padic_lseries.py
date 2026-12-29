@@ -1092,15 +1092,8 @@ class pAdicLseriesOrdinary(pAdicLseries):
             m = E.modular_symbol_space(sign=1)
             b = m.boundary_map().codomain()
             C = b._known_cusps()  # all known, since computed the boundary map
-            if sign == +1:
-                return max([valuation(self.modular_symbol(a).denominator(), p) for a in C])
-            try:
-                m = self._negative_modular_symbol
-            except (KeyError, AttributeError):
-                if not hasattr(self, '_modular_symbol_negative'):
-                    self._add_negative_space()
-                    m = self._negative_modular_symbol
-            return max([valuation(m(a).denominator(), p) for a in C])
+            return max(valuation(self.modular_symbol(a, sign=sign).denominator(), p)
+                       for a in C)
 
         # else the same reasoning as in _set_denom in numerical
         # modular symbol. We rely on the fact that p is semistable
@@ -1176,12 +1169,24 @@ class pAdicLseriesOrdinary(pAdicLseries):
             sage: Lp = E.padic_lseries(3)
             sage: Lp._prec_bounds(15,10)
             [+Infinity, 14, 14, 13, 13, 13, 13, 13, 13, 12]
+
+        TESTS::
+
+            sage: # needs eclib
+            sage: L = EllipticCurve('11a1').padic_lseries(5)
+            sage: L.series(3, eta=1, prec=2)[1].precision_absolute()
+            2
+            sage: L._prec_bounds(3, 2, sign=1), L._prec_bounds(3, 2, sign=-1)
+            ([+Infinity, 1], [+Infinity, 2])
+            sage: L = EllipticCurve('11a1').padic_lseries(5, implementation='sage')
+            sage: L._c_bound(sign=-1)
+            0
         """
         if self._p == 2:
             e = self._e_bounds(n - 2, prec)
         else:
             e = self._e_bounds(n - 1, prec)
-        c = self._c_bound()
+        c = self._c_bound(sign)
         return [e[j] - c for j in range(len(e))]
 
 
