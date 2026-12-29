@@ -6634,7 +6634,24 @@ class NumberField_generic(WithEqualityById, number_field_base.NumberField):
             sage: R = k.order(new_basis)
             sage: R.discriminant()==k.discriminant()
             True
+
+        A relative field with complex places uses the absolute Minkowski embedding::
+
+            sage: K = QuadraticField(-1, 'i')
+            sage: L = K.extension(polygen(ZZ)^2 - 3, 'b')
+            sage: B = L.reduced_basis(prec=100)
+            sage: len(B), L.absolute_discriminant(B)
+            (4, 144)
+            sage: all(x.parent() is L for x in B)
+            True
+            sage: round(L.reduced_gram_matrix(prec=100).det()) == 144
+            True
         """
+        if self.is_relative() and not self.is_totally_real():
+            K = self.absolute_field('a')
+            from_K = K.structure()[0]
+            return [from_K(x) for x in K.reduced_basis(prec=prec)]
+
         ZK = self.integral_basis()
         d = self.absolute_degree()
 
@@ -6737,6 +6754,8 @@ class NumberField_generic(WithEqualityById, number_field_base.NumberField):
                                                 [[(x * y).trace() for x in B]
                                                  for y in B])
         else:
+            if self.is_relative():
+                return self.absolute_field('a').reduced_gram_matrix(prec=prec)
             M = self.minkowski_embedding(prec=prec)
             T = matrix(d, flatten([a.vector().list()
                                    for a in self.reduced_basis(prec=prec)]))
