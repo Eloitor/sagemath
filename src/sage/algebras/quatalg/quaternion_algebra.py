@@ -2221,7 +2221,18 @@ class QuaternionOrder(Parent):
             sage: h3 = hash(QuaternionAlgebra(-1,-5).maximal_order())
             sage: h1  == h2 and h1 != h3
             True
+
+        TESTS::
+
+            sage: B = QuaternionAlgebra(-1, -1)
+            sage: i, j, k = B.gens()
+            sage: O = B.quaternion_order([1, i, j, k])
+            sage: R = B.quaternion_order([i, j, k, 1])
+            sage: O == R, len({O, R}), len({O.unit_ideal(), R.unit_ideal()})
+            (True, 1, 1)
         """
+        if self.__quaternion_algebra.base_ring() is QQ:
+            return hash(self.unit_ideal())
         return hash((self.__quaternion_algebra, self.__basis))
 
     def basis(self):
@@ -3930,7 +3941,7 @@ class QuaternionFractionalIdeal_rational(QuaternionFractionalIdeal):
             sage: R = QuaternionAlgebra(-11,-1).maximal_order()
             sage: H = hash(R.right_ideal(R.basis()))
         """
-        return hash(self.gens())
+        return hash((self.quaternion_algebra(), self.free_module()))
 
     @cached_method
     def basis_matrix(self):
