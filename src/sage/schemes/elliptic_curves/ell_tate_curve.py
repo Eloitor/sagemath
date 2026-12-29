@@ -547,6 +547,12 @@ class TateCurve(SageObject):
             (2 + 3*5 + 4*5^2 + 2*5^3 + 5^4 + 4*5^5 + 2*5^7 + 5^8 + 5^9 + 5^12 + 3*5^13 + 3*5^14 + 5^15 + 4*5^17 + 5^18 + 3*5^19 + 2*5^20 + 4*5^21 + 5^22 + 3*5^23 + 3*5^24 + 4*5^25 + 3*5^26 + 3*5^27 + 3*5^28 + 3*5^29 + O(5^30) : 3*5 + 5^2 + 5^4 + 3*5^5 + 3*5^7 + 2*5^8 + 4*5^9 + 5^10 + 2*5^11 + 4*5^13 + 2*5^14 + 4*5^15 + 4*5^16 + 3*5^17 + 2*5^18 + 4*5^20 + 2*5^21 + 2*5^22 + 4*5^23 + 4*5^24 + 4*5^25 + 5^26 + 3*5^27 + 2*5^28 + O(5^30) : 1 + O(5^30))
             sage: 4*T
             (0 : 1 + O(5^30) : 0)
+
+        TESTS::
+
+            sage: T = EllipticCurve('11a1').tate_curve(11)
+            sage: T.parametrisation_onto_original_curve(1, prec=7).is_zero()
+            True
         """
         if not self.is_split():
             raise ValueError("the curve must have split multiplicative "
@@ -555,11 +561,13 @@ class TateCurve(SageObject):
             prec = getattr(u, "precision_relative", lambda: 20)()
 
         P = self.parametrisation_onto_tate_curve(u, prec=prec)
+        R = Qp(self._p, prec)
+        E_over_Qp = self._E.base_extend(R)
+        if P.is_zero():
+            return E_over_Qp(0)
         C, r, s, t = self._inverse_isomorphism(prec=prec)
         xx = r + C ** 2 * P[0]
         yy = t + s * C ** 2 * P[0] + C ** 3 * P[1]
-        R = Qp(self._p, prec)
-        E_over_Qp = self._E.base_extend(R)
         return E_over_Qp([xx, yy])
 
     def __padic_sigma_square(self, u, prec):
