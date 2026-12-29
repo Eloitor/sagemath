@@ -2063,19 +2063,27 @@ cdef class LaurentPolynomial_univariate(LaurentPolynomial):
             2/3*t^-3
             sage: f.integral().derivative() == f
             True
+
+        The derivative of x + x⁴ is 1 + x³ over the field of three elements::
+
+            sage: L.<x> = LaurentPolynomialRing(GF(3))
+            sage: (1 + x^3).integral()
+            x + x^4
         """
-        cdef long i, n = self.__n
+        cdef long n = self.__n
         cdef LaurentPolynomial_univariate ret
         if self[-1] != 0:
             raise ArithmeticError("the integral of is not a Laurent polynomial,"
                                   " since t^-1 has nonzero coefficient")
 
         cdef list a = self.__u.list(copy=False)
-        if n < 0:
-            v = [a[i]/(n+i+1) for i in range(min(-1-n, len(a)))] + [0]
+        # Missing terms need no division, even at multiples of the
+        # characteristic. Preserve finite-precision zeros in characteristic 0.
+        if self.base_ring().characteristic():
+            v = [c / (n + i + 1) if c else c for i, c in enumerate(a)]
         else:
-            v = []
-        v += [a[i]/(n+i+1) for i in range(max(-n, 0), len(a))]
+            v = [c / (n + i + 1) if n + i != -1 else 0
+                 for i, c in enumerate(a)]
         try:
             u = self._parent._R(v)
         except TypeError:
