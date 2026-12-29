@@ -1450,6 +1450,16 @@ class Polynomial_generic_cdv(Polynomial_generic_domain):
             * ((x + O(x^22))*y + 1 + 4*x^3 + 4*x^6 + 3*x^9 + x^15 + 3*x^18 + O(x^21))
             * ((x^-1 + O(x^20))*y + x + x^4 + 2*x^7 + 4*x^13 + 2*x^16 + 2*x^19 + O(x^22))
 
+        A zero root contributes the variable with its multiplicity::
+
+            sage: R.<t> = Qp(3, 5)[]
+            sage: g = t^2 * (t + 3)
+            sage: F = g.slope_factorization()
+            sage: F.prod() == g
+            True
+            sage: [(h == t, e) for h, e in F]
+            [(False, 1), (True, 2)]
+
         AUTHOR:
 
         - Xavier Caruso (2013-03-20)
@@ -1463,7 +1473,7 @@ class Polynomial_generic_cdv(Polynomial_generic_domain):
         factors = []
         if deg_first > 0:
             P >>= deg_first
-            factors.append((self._parent.gen(), deg_first))
+            factors.append((self.parent().gen(), deg_first))
         if len(vertices) > 2:
             for i in range(1, len(vertices)-1):
                 deg = vertices[i][0]
