@@ -1890,6 +1890,9 @@ class BruhatTitsQuotient(SageObject, UniqueRepresentation):
             sage: [X.dimension_harmonic_cocycles(k) for k in range(2,20,2)]
             [1, 4, 4, 8, 8, 12, 12, 16, 16]
 
+            sage: X.dimension_harmonic_cocycles(2, character=trivial_character(21))
+            1
+
             sage: X = BruhatTitsQuotient(2,5) # optional - magma
             sage: [X.dimension_harmonic_cocycles(k) for k in range(2,40,2)] # optional - magma
             [0, 1, 3, 1, 3, 5, 3, 5, 7, 5, 7, 9, 7, 9, 11, 9, 11, 13, 11]
@@ -1913,15 +1916,13 @@ class BruhatTitsQuotient(SageObject, UniqueRepresentation):
         else:
             Nplus = ZZ(Nplus)
 
+        if character is None and not self._trivial_character:
+            character = self._character
         if character is None:
-            if not self._trivial_character:
-                character = self._character
-                lN = lev * Nplus
-                kernel = [r for r in lN.coprime_integers(lN)
-                          if character(r) == 1]
-            else:
-                character = None
-                kernel = None
+            kernel = None
+        else:
+            lN = lev * Nplus
+            kernel = [r for r in lN.coprime_integers(lN) if character(r) == 1]
 
         if k == 0:
             return 0
