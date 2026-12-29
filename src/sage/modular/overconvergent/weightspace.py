@@ -290,10 +290,17 @@ class WeightSpace_class(Parent):
             sage: w = W1(3)
             sage: W2._coerce_in_wtchar(w)
             3
+
+        TESTS::
+
+            sage: W = pAdicWeightSpace(3)
+            sage: k = W(Qp(3)(4), 1, algebraic=False)
+            sage: k.base_extend(Qp(3, 30))(4) == 4
+            True
         """
         if isinstance(x, AlgebraicWeight):
             return AlgebraicWeight(self, x.k(), x.chi().change_ring(self.base_ring()))
-        return ArbitraryWeight(self, self.base_ring()(x.w()), x.teichmuller_type())
+        return ArbitraryWeight(self, self.base_ring()(x.w), x.teichmuller_type())
 
 
 class WeightCharacter(Element):
