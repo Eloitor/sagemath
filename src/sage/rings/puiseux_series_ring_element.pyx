@@ -541,15 +541,29 @@ cdef class PuiseuxSeries(AlgebraElement):
             x^(1/2) + O(x^(2/3))
             sage: (p3 == p2, p3 == p, p3 < q, p3 > q)
             (True, True, True, False)
+
+        The term x^(3/2) lies beyond the common cutoff at x::
+
+            sage: P.<x> = PuiseuxSeriesRing(QQ)
+            sage: f = (1 + x).add_bigoh(1)
+            sage: g = 1 + x^(3/2)
+            sage: f == g, (f - g).is_zero()
+            (True, True)
+
+        At degree zero the two coefficients are 0 and 1::
+
+            sage: P.<x> = PuiseuxSeriesRing(QQ)
+            sage: x^(1/3) < 1 + x^(1/2)
+            True
         """
         cdef PuiseuxSeries right = <PuiseuxSeries>right_r
         if self._e == right._e:
             return richcmp(self._l, right._l, op)
 
-        # If both have different ramification indices they must be different as
-        # Puiseux series (by the normalization performed in the python constructor).
-        # We use the ramification index to order them.
-        return richcmp(self._e, right._e, op)
+        # A finite cutoff can hide the terms distinguishing the two
+        # ramification indices. Compare in the same variable as for addition.
+        _, m, n = self._common_ramification_index(right)
+        return richcmp(self._l.V(m), right._l.V(n), op)
 
     def __lshift__(self, r):
         """
