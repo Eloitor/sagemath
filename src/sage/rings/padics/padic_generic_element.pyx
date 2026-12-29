@@ -2803,6 +2803,19 @@ cdef class pAdicGenericElement(LocalGenericElement):
 
         - Xavier Caruso (2017-06): Added binary splitting type algorithms
           over Qp
+
+        The error on a unit near one can have negative valuation::
+
+            sage: L.<t> = Qp(3, 8).extension(polygen(ZZ)^3 - 3)
+            sage: L(1, 1).log()
+            O(t^0)
+            sage: L(1, 1).log() == (1+t).log()
+            True
+            sage: M.<s> = Qp(3, 8).extension(polygen(ZZ)^7 - 3)
+            sage: M(1, 1).log()
+            O(s^-5)
+            sage: M(1, 4).log()
+            O(s^4)
         """
         if self.is_zero():
             raise ValueError('logarithm is not defined at zero')
@@ -2838,7 +2851,14 @@ cdef class pAdicGenericElement(LocalGenericElement):
         if e != 1:
             xval = x.valuation()
             lamb = minaprec - xval
-            if lamb > 0 and lamb*(p-1) <= e:
+            if lamb == 0 and minaprec > 0:
+                # The unit is indistinguishable from 1. On 1 + O(pi^N)
+                # the log series has precision min_j(N*p^j - j*e).
+                power = minaprec
+                while power * (p - 1) < e:
+                    minaprec += power * (p - 1) - e
+                    power *= p
+            elif lamb > 0 and lamb*(p-1) <= e:
                 # This is the precision region where the absolute
                 # precision of the answer might be less than the
                 # absolute precision of the input
