@@ -667,18 +667,24 @@ class HeckeOperator(HeckeAlgebraElement):
             [243   0 -55]
             [  0 -32   0]
             [  0   0 -32]
+
+        TESTS::
+
+            sage: T = CuspForms(1, 12).hecke_operator(2)
+            sage: (T*T).matrix()[0,0], (T.matrix()^2)[0,0]
+            (576, 576)
+            sage: M = ModularSymbols(6)
+            sage: (M.T(2) * M.T(2)).index()
+            4
+            sage: (M.T(30) * M.T(30)).matrix() == M.T(30).matrix()^2
+            True
         """
         if isinstance(other, HeckeOperator) and other.parent() == self.parent():
-            n = None
-            if arith.gcd(self.__n, other.__n) == 1:
-                n = self.__n * other.__n
-            else:
-                P = set(arith.prime_divisors(self.domain().level()))
-                if P.issubset(set(arith.prime_divisors(self.__n))) and \
-                   P.issubset(set(arith.prime_divisors(other.__n))):
-                    n = self.__n * other.__n
-            if n:
-                return HeckeOperator(self.parent(), n)
+            # Shared primes contribute extra terms unless they divide
+            # the level. This includes the coprime case (empty support).
+            common = arith.gcd(self.__n, other.__n)
+            if all(self.domain().level() % p == 0 for p in arith.prime_divisors(common)):
+                return HeckeOperator(self.parent(), self.__n * other.__n)
         # otherwise
         return self.matrix_form() * other
 
