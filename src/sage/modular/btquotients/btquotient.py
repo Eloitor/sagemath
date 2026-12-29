@@ -356,12 +356,18 @@ class DoubleCosetReduction(SageObject):
             sage: t = d.t(20)
             sage: t[1,0].valuation() > 0
             True
+
+        A local change must not affect the cached decomposition::
+
+            sage: t[0, 0] += 1
+            sage: d.igamma() * Y.get_list()[d.label].rep * d.t(20) == x
+            True
         """
         Y = self._parent
         if prec is None:
             prec = max([5, Y._prec])
         if self._t_prec >= prec:
-            return self._cached_t
+            return copy(self._cached_t)
         e = Y._edge_list[self.label % self._num_edges]
         tmp_prec = prec
         while self._t_prec < prec:
@@ -374,7 +380,7 @@ class DoubleCosetReduction(SageObject):
             tmp_prec += 1
             self._t_prec = min([xx.precision_absolute()
                                 for xx in self._cached_t.list()])
-        return self._cached_t
+        return copy(self._cached_t)
 
 
 class BruhatTitsTree(SageObject, UniqueRepresentation):
