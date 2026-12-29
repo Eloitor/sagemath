@@ -1294,6 +1294,19 @@ class LocalGeneric(Parent):
             sage: A = Zp(5)
             sage: matrix(A,[1,1]).smith_form(transformation=False, integral=False, exact=False)
             [1 + O(5^20)     O(5^20)]
+
+        Empty matrices need no precision bounds::
+
+            sage: M = matrix(Qp(3), 0, 2)
+            sage: D, U, V = M.smith_form(integral=True)
+            sage: D.dimensions(), U.dimensions(), V.dimensions()
+            ((0, 2), (0, 0), (2, 2))
+            sage: V.base_ring() is M.base_ring().integer_ring()
+            True
+            sage: M.T.smith_form(transformation=False).dimensions()
+            (2, 0)
+            sage: matrix(Zp(3), 0, 0).smith_form()[0].dimensions()
+            (0, 0)
         """
         from sage.rings.infinity import infinity
         from .precision_error import PrecisionError
@@ -1328,14 +1341,17 @@ class LocalGeneric(Parent):
         ball_prec = R._prec_type() in ['capped-rel','capped-abs']
         inexact_ring = R._prec_type() not in ['fixed-mod','floating-point']
 
+        if transformation:
+            from sage.matrix.special import identity_matrix
+            left = identity_matrix(R, n)
+            right = identity_matrix(R, m)
+        if not m:
+            return (smith, left, right) if transformation else smith
+
         if not integral:
             shift_rows, shift_cols = self._matrix_flatten_precision(S)
 
         precS = min(x.precision_absolute() for x in S.list())
-        if transformation:
-            from sage.matrix.special import identity_matrix
-            left = identity_matrix(R,n)
-            right = identity_matrix(R,m)
 
         if ball_prec and precS is infinity: # capped-rel and M = 0 exactly
             return (smith, left, right) if transformation else smith
