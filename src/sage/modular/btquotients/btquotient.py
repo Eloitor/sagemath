@@ -1604,11 +1604,9 @@ class BruhatTitsQuotient(SageObject, UniqueRepresentation):
             sage: X.get_vertex_list()
             [Vertex of Bruhat-Tits tree for p = 37, Vertex of Bruhat-Tits tree for p = 37]
         """
-        try:
-            return self._vertex_list
-        except AttributeError:
+        if not hasattr(self, '_vertex_list'):
             self._compute_quotient()
-            return self._vertex_list
+        return self._vertex_list[:]
 
     def get_edge_list(self):
         r"""
@@ -1620,12 +1618,22 @@ class BruhatTitsQuotient(SageObject, UniqueRepresentation):
             sage: X = BruhatTitsQuotient(37,3)
             sage: len(X.get_edge_list())
             8
+
+        TESTS::
+
+            sage: X = BruhatTitsQuotient(3, 5)
+            sage: edges = X.get_edge_list()
+            sage: _ = edges.pop()
+            sage: X.genus_no_formula(), X.genus()
+            (1, 1)
+            sage: vertices = X.get_vertex_list()
+            sage: vertices.clear()
+            sage: X.genus_no_formula() == X.genus()
+            True
         """
-        try:
-            return self._edge_list
-        except AttributeError:
+        if not hasattr(self, '_edge_list'):
             self._compute_quotient()
-            return self._edge_list
+        return self._edge_list[:]
 
     def get_list(self):
         r"""
