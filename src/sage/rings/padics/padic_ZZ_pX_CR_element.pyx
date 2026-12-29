@@ -2963,7 +2963,16 @@ cdef class pAdicZZpXCRElement(pAdicZZpXElement):
              O(w^5), O(w^4), 3 + O(w^3), 6 + O(w^2)]
             sage: sum([w^i*L[i] for i in range(len(L))])
             3 + O(w^9)
+
+        A sum can still have a negative internal precision flag::
+
+            sage: K.<a> = Qq(9, 6, implementation='NTL')
+            sage: (K(1) + K(2)).teichmuller_expansion(1) == 1
+            True
+            sage: (K(1) + K(2)).teichmuller_expansion(0) == 0
+            True
         """
+        self._normalize()
         cdef long rp = self.relprec
         cdef pAdicZZpXCRElement v
         if n is None:
