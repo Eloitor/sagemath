@@ -3640,6 +3640,14 @@ cdef class pAdicGenericElement(LocalGenericElement):
             sage: elt = L.random_element()
             sage: elt in (elt^108).nth_root(108, all=True)
             True
+
+        A field without primitive cube roots needs no twist::
+
+            sage: F.<t> = Qp(3, 8).extension(polygen(ZZ)^2 - 3)
+            sage: F(8).nth_root(3) == 2
+            True
+            sage: F(1).nth_root(9, all=True) == [F.one()]
+            True
         """
         n = ZZ(n)
         if n == 0:
@@ -3693,8 +3701,10 @@ cdef class pAdicGenericElement(LocalGenericElement):
 
         # We now extract the `(p^v)`-th root
         zeta, s, nextzeta = K._primitive_qth_root_of_unity(v)
-        if v:
-            nextzeta = (parent(nextzeta[0]), nextzeta[1])  # nextzeta[0] may have a wrong parent (with more precision)
+        if 0 < s < v:
+            # A hint is needed only for a twisted extraction below.
+            # When s = 0 there may be no auxiliary root to convert.
+            nextzeta = (K(nextzeta[0]), nextzeta[1])
         for i in range(v):
             if s > 0 and i >= s:
                 root, accuracy = root._inverse_pth_root(twist=zeta, hint=nextzeta)
