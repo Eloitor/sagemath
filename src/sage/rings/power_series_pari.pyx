@@ -384,6 +384,13 @@ cdef class PowerSeries_pari(PowerSeries):
             1 + a*x + a^2*x^2 + a^3*x^3 + a^4*x^4 + a^5*x^5 + a^6*x^6 + O(x^7)
             sage: h(x^2, a=3)
             1 + 3*x^2 + 4*x^4 + 2*x^6 + x^8 + 3*x^10 + 4*x^12 + O(x^14)
+
+        At zero the tail of positive order vanishes::
+
+            sage: A.<x> = PowerSeriesRing(QQ, implementation='pari')
+            sage: f = 1 + x + O(x^3)
+            sage: f(int(0))
+            1
         """
         if len(kwds) >= 1:
             name = self._parent.variable_name()
@@ -397,6 +404,9 @@ cdef class PowerSeries_pari(PowerSeries):
             raise ValueError("must specify exactly one positional argument")
 
         a = x[0]
+        if isinstance(a, int):
+            from sage.rings.integer_ring import ZZ
+            a = ZZ(a)
 
         s = self._prec
         if s is infinity:
