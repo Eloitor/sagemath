@@ -1782,7 +1782,6 @@ class QuaternionAlgebra_ab(QuaternionAlgebra_abstract):
 
     ideal = fractional_ideal  # legacy alias
 
-    @cached_method
     def modp_splitting_data(self, p):
         r"""
         Return mod `p` splitting data for this quaternion algebra at
@@ -1852,6 +1851,24 @@ class QuaternionAlgebra_ab(QuaternionAlgebra_abstract):
             Traceback (most recent call last):
             ...
             NotImplementedError: p must be odd
+
+        TESTS::
+
+            sage: B = QuaternionAlgebra(-1, -1)
+            sage: i = B.gen()
+            sage: phi = B.modp_splitting_map(3)
+            sage: T = B.modp_splitting_data(3)[0]
+            sage: T[0,0] = 1
+            sage: phi(i)^2 == phi(i^2)
+            True
+        """
+        from copy import copy
+        return tuple(copy(M) for M in self._modp_splitting_data(p))
+
+    @cached_method
+    def _modp_splitting_data(self, p):
+        """
+        Compute the matrices for the splitting map at the prime `p`.
         """
         if self.base_ring() != QQ:
             raise NotImplementedError("must be rational quaternion algebra")
@@ -1915,7 +1932,7 @@ class QuaternionAlgebra_ab(QuaternionAlgebra_abstract):
             [12  3]
             [10  5]
         """
-        I, J, K = self.modp_splitting_data(p)
+        I, J, K = self._modp_splitting_data(p)
         F = I.base_ring()
 
         def phi(q):
