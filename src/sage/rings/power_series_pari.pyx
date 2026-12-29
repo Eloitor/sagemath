@@ -209,10 +209,16 @@ cdef class PowerSeries_pari(PowerSeries):
         TESTS::
 
             sage: R.<t> = PowerSeriesRing(ZZ, implementation='pari')
-            sage: hash(t^2 + 1) == hash(pari(t^2 + 1))
+            sage: hash(t^2 + 1) == hash(ZZ['t'].gen()^2 + 1)
             True
+
+        The exact series and the integer compare equal::
+
+            sage: A.<x> = PowerSeriesRing(QQ, implementation='pari')
+            sage: A(1) == 1, 1 in {A(1)}
+            (True, True)
         """
-        return hash(self.g)
+        return hash(self.polynomial())
 
     def __reduce__(self):
         """
