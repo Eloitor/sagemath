@@ -417,7 +417,17 @@ def log_gamma_binomial(p, gamma, n, M):
         [0, -3/205, 651/84050, -223/42025]
         sage: log_gamma_binomial(5,1+5,3,4)
         [0, 2/205, -223/42025, 95228/25845375]
+
+    TESTS::
+
+        sage: from sage.modular.pollack_stevens.padic_lseries import log_gamma_binomial
+        sage: log_gamma_binomial(3, 4, 0, 1)
+        [1]
+        sage: log_gamma_binomial(3, 4, 2, 1)
+        [0]
     """
+    if M == 1:
+        return [QQ.one() if n == 0 else QQ.zero()]
     S = PowerSeriesRing(QQ, 'z')
     L = S([0] + [ZZ(-1)**j / j for j in range(1, M)])  # log_p(1+z)
     loggam = L.O(M) / L(gamma - 1)
