@@ -105,10 +105,24 @@ class pAdicLseries(SageObject):
             sage: L.series(3)
             O(11^3) + (2 + 5*11 + O(11^2))*T + (10 + O(11))*T^2 + O(T^3)
             sage: TestSuite(L).run()
+
+        TESTS::
+
+            sage: from sage.modular.pollack_stevens.padic_lseries import pAdicLseries
+            sage: M = PollackStevensModularSymbols(11, weight=0)
+            sage: pAdicLseries(M(1)).prime()
+            Traceback (most recent call last):
+            ...
+            ValueError: Not a p-adic overconvergent modular symbol.
+            sage: M = PollackStevensModularSymbols(11, weight=0, base_ring=Qp(11))
+            sage: pAdicLseries(M(1))
+            Traceback (most recent call last):
+            ...
+            ValueError: Not a p-adic overconvergent modular symbol.
         """
         self._coefficients = {}
 
-        if symb.parent().prime() is None:
+        if symb.parent().coefficient_module().is_symk():
             raise ValueError("Not a p-adic overconvergent modular symbol.")
 
         self._symb = symb
