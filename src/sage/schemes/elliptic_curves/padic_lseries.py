@@ -324,7 +324,22 @@ class pAdicLseries(SageObject):
             sage: eta = lpt._quotient_of_periods_to_twist(-4)
             sage: lpt.modular_symbol(0) == lp.modular_symbol(0,quadratic_twist=-4) / eta
             True
+
+        TESTS::
+
+            sage: # needs eclib
+            sage: L = EllipticCurve('11a1').padic_lseries(5)
+            sage: L.modular_symbol(0, sign=0) is None
+            Traceback (most recent call last):
+            ...
+            ValueError: sign must be +1 or -1
+            sage: L.modular_symbol(0, sign=0, quadratic_twist=8)
+            Traceback (most recent call last):
+            ...
+            ValueError: sign must be +1 or -1
         """
+        if sign not in (1, -1):
+            raise ValueError("sign must be +1 or -1")
         if quadratic_twist == +1:
             if sign == +1:
                 return self._modular_symbol(r)
