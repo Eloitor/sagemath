@@ -49,6 +49,7 @@ from sage.matrix.matrix_space import MatrixSpace
 from sage.misc.lazy_import import lazy_import
 from sage.misc.verbose import verbose
 from sage.modular.btquotients.btquotient import DoubleCosetReduction
+from sage.modular.dirichlet import trivial_character
 from sage.modular.hecke.all import AmbientHeckeModule, HeckeModuleElement
 from sage.modular.pollack_stevens.distributions import OverconvergentDistributions, Symk
 from sage.modular.pollack_stevens.sigma0 import Sigma0ActionAdjuster
@@ -1074,9 +1075,11 @@ class BruhatTitsHarmonicCocycles(AmbientHeckeModule, UniqueRepresentation):
 
     def character(self):
         r"""
-        The trivial character.
+        Return the trivial Dirichlet character modulo the level.
 
-        OUTPUT: the identity map
+        For a quotient by the kernel of a nontrivial character, the
+        whole space need not have a single character. Return ``None``
+        in that case.
 
         EXAMPLES::
 
@@ -1086,9 +1089,20 @@ class BruhatTitsHarmonicCocycles(AmbientHeckeModule, UniqueRepresentation):
             sage: f(1)
             1
             sage: f(2)
-            2
+            1
+            sage: f(3)
+            0
+
+        In weight two at level 15, the relation at 2 gives
+        `T_4 = T_2^2 - 2`::
+
+            sage: H = BruhatTitsQuotient(3, 5).harmonic_cocycles(2, prec=10)
+            sage: H.hecke_matrix(4) == H.hecke_matrix(2)^2 - 2
+            True
         """
-        return lambda x: x
+        if not self._X._character.is_trivial():
+            return None
+        return trivial_character(self.level(), ZZ)
 
     def embed_quaternion(self, g, scale=1, exact=None):
         r"""
