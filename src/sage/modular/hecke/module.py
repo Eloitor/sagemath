@@ -941,11 +941,18 @@ class HeckeModule_free_module(HeckeModule_generic):
              Modular Symbols subspace of dimension 4 of Modular Symbols space of dimension 154 for Gamma_0(1000) of weight 2 with sign 1 over Rational Field,
              Modular Symbols subspace of dimension 4 of Modular Symbols space of dimension 154 for Gamma_0(1000) of weight 2 with sign 1 over Rational Field,
              Modular Symbols subspace of dimension 4 of Modular Symbols space of dimension 154 for Gamma_0(1000) of weight 2 with sign 1 over Rational Field]
+
+        Regression test::
+
+            sage: M = ModularSymbols(37, 2, sign=1)
+            sage: D = M.decomposition()
+            sage: [A.hecke_matrix(2).trace() for A in M.decomposition(sort_by_basis=True)]
+            [0, -2, 3]
         """
         if not isinstance(anemic, bool):
             raise TypeError("anemic must be of type bool.")
 
-        key = (bound, anemic)
+        key = (bound, anemic, sort_by_basis)
 
         try:
             if self.__decomposition[key] is not None:
