@@ -1181,6 +1181,12 @@ class ModularFormsRing(Parent):
             sage: B = R.modular_forms_of_weight(80).cuspidal_submodule().q_expansion_basis(prec=30)  # long time (19s on sage.math, 2013)
             sage: A == B # long time
             True
+
+        TESTS::
+
+            sage: R = ModularFormsRing(1)
+            sage: R.cuspidal_submodule_q_expansion_basis(12, prec=5)
+            [q - 24*q^2 + 252*q^3 - 1472*q^4 + O(q^5)]
         """
         d = self.modular_forms_of_weight(weight).cuspidal_submodule().dimension()
         if d == 0:
@@ -1200,8 +1206,12 @@ class ModularFormsRing(Parent):
 
             flist = []
             for j, f, F in G:
-                for g in self.q_expansion_basis(weight - j, prec=working_prec):
-                    flist.append(g*f)
+                if j == weight:
+                    # The multiplier is a constant.
+                    flist.append(f)
+                elif j < weight:
+                    for g in self.q_expansion_basis(weight - j, prec=working_prec):
+                        flist.append(g*f)
 
             A = self.base_ring() ** working_prec
             W = A.span([A(f.padded_list(working_prec)) for f in flist])
