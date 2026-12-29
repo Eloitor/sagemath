@@ -1898,6 +1898,17 @@ cdef class pAdicZZpXCRElement(pAdicZZpXElement):
             sage: W(0)^0 == W(1)
             True
 
+        Only the nonconstant coefficients must vanish modulo the prime::
+
+            sage: K.<a> = Qq(9, 6, implementation='NTL')
+            sage: u = 1 + 3*a
+            sage: u^K.base_ring()(2) == u^2
+            True
+            sage: a^K.base_ring()(2)
+            Traceback (most recent call last):
+            ...
+            ValueError: in order to raise to a p-adic exponent, base must reduce to an element of F_p mod the uniformizer
+
         The value returned from ``0^0`` should belong to our ring::
 
             sage: R = Zp(5,5)
@@ -1970,7 +1981,7 @@ cdef class pAdicZZpXCRElement(pAdicZZpXElement):
                 raise NotImplementedError("negative valuation exponents not yet supported")
             # checks to see if the residue of self.unit is in the prime field.
             if self.prime_pow.e == 1:
-                for i in range(ZZ_pX_deg(self.unit) + 1):
+                for i in range(1, ZZ_pX_deg(self.unit) + 1):
                     if not ZZ_divide_test(ZZ_p_rep(ZZ_pX_coeff(self.unit, i)), self.prime_pow.pow_ZZ_tmp(1)[0]):
                         raise ValueError("in order to raise to a p-adic exponent, base must reduce to an element of F_p mod the uniformizer")
             # compute the "level"
