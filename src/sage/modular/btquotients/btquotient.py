@@ -206,9 +206,13 @@ class DoubleCosetReduction(SageObject):
             sage: Y = BruhatTitsQuotient(5, 13)
             sage: x = Matrix(ZZ,2,2,[123,153,1231,1231])
             sage: d1 = DoubleCosetReduction(Y,x)
-            sage: d1 == d1
+            sage: d2 = DoubleCosetReduction(Y, x)
+            sage: _ = d1.t(10)
+            sage: d1 == d2
             True
         """
+        if not isinstance(other, DoubleCosetReduction):
+            return False
         if self._parent != other._parent:
             return False
         if self.parity != other.parity:
@@ -221,11 +225,7 @@ class DoubleCosetReduction(SageObject):
             return False
         if self.x != other.x:
             return False
-        if self.power != other.power:
-            return False
-        if self._t_prec != other._t_prec:
-            return False
-        return self._igamma_prec == other._igamma_prec
+        return self.power == other.power
 
     def __ne__(self, other):
         """
