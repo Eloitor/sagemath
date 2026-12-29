@@ -999,15 +999,6 @@ class HeckeModule_free_module(HeckeModule_generic):
         for i in range(len(U)):
             A = self.submodule(U[i], check=False)
             D.append(A)
-        for A in D:
-            if anemic:
-                A.__is_splittable_anemic = False
-                A.__is_splittable = False
-            else:
-                A.__is_splittable = False
-        self.__is_splittable = len(D) > 1
-        if anemic:
-            self.__is_splittable_anemic = len(D) > 1
         from sage.modules.free_module import EchelonMatrixKey
         D.sort(key=None if not sort_by_basis
                else lambda ss: EchelonMatrixKey(ss.free_module()))
@@ -1489,10 +1480,19 @@ class HeckeModule_free_module(HeckeModule_generic):
             True
             sage: M.simple_factors()[0].is_splittable()
             False
+
+        TESTS::
+
+            sage: M = ModularSymbols(11, 2, sign=1)
+            sage: first = M.is_splittable()
+            sage: D = M.decomposition(bound=1)
+            sage: first, M.is_splittable()
+            (True, True)
+            sage: Z = ModularSymbols(1, 2)
+            sage: Z.is_splittable(), Z.is_splittable_anemic()
+            (False, False)
         """
-        if not hasattr(self, "__is_splittable"):
-            self.decomposition(anemic=False)
-        return self.__is_splittable
+        return len(self.decomposition(anemic=False)) > 1
 
     def is_submodule(self, other) -> bool:
         r"""
@@ -1530,9 +1530,7 @@ class HeckeModule_free_module(HeckeModule_generic):
             sage: M.simple_factors()[0].is_splittable_anemic()
             False
         """
-        if not hasattr(self, "__is_splittable_anemic"):
-            self.decomposition(anemic=True)
-        return self.__is_splittable_anemic
+        return len(self.decomposition(anemic=True)) > 1
 
     def ngens(self):
         r"""
