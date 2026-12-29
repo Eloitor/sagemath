@@ -2170,6 +2170,16 @@ cdef class Matrix_polynomial_dense(Matrix_generic_dense):
             [3, -1]
             sage: P.is_weak_popov(ordered=True)
             True
+
+        The empty shift is valid when there are no columns::
+
+            sage: R.<x> = GF(5)[]
+            sage: A = matrix(R, 2, 0)
+            sage: W, U = A.weak_popov_form(shifts=[], transformation=True)
+            sage: W.dimensions(), U.is_one(), U*A == W
+            ((2, 0), True, True)
+            sage: A.T.weak_popov_form(shifts=[], row_wise=False).dimensions()
+            (0, 2)
         """
         # if column-wise, call the algorithm on transpose
         if not row_wise:
@@ -2186,7 +2196,7 @@ cdef class Matrix_polynomial_dense(Matrix_generic_dense):
         n = self.ncols()
         # make shift nonnegative, required by main call _weak_popov_form
         self._check_shift_dimension(shifts, row_wise=True)
-        if shifts is None:
+        if shifts is None or not n:
             nonnegative_shifts = None
         else:
             min_shifts = min(shifts)
