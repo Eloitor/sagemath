@@ -312,6 +312,18 @@ class FractionField_generic(ring.Field):
               To:   Fraction Field of Univariate Polynomial Ring in x over Integer Ring
             sage: f(L(1/7)) == 1/7
             True
+
+        Passing a denominator also works when the numerator comes from
+        the rationals or another fraction field::
+
+            sage: K.<t> = Frac(QQ['t'])
+            sage: K(1/2, 1/t)
+            1/2*t
+            sage: K(1/2, 2)
+            1/4
+            sage: L.<t> = Frac(ZZ['t'])
+            sage: K(1/t, 2)
+            1/2/t
         """
         from sage.rings.number_field.number_field_base import NumberField
         from sage.rings.polynomial.laurent_polynomial_ring_base import (
@@ -323,8 +335,11 @@ class FractionField_generic(ring.Field):
             parent = self._R.Hom(self)
             return parent.__make_element_class__(FractionFieldEmbedding)(self._R, self, category=parent.homset_category())
 
-        def wrapper(x):
-            return self._element_class(self, x.numerator(), x.denominator())
+        def wrapper(x, y=None):
+            value = self._element_class(self, x.numerator(), x.denominator())
+            if y is None:
+                return value
+            return self._element_constructor_(value, y)
 
         # The case ``S`` being `\QQ` requires special handling since `\QQ` is
         # not implemented as a ``FractionField_generic``.
