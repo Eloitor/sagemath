@@ -486,6 +486,27 @@ cdef class PuiseuxSeries(AlgebraElement):
             sage: p = x^(1/2) + 3/4 * x^(2/3)
             sage: p ** 3
             x^(3/2) + 9/4*x^(5/3) + 27/16*x^(11/6) + 27/64*x^2
+
+        The input permits 1 + x::
+
+            sage: P.<x> = PuiseuxSeriesRing(QQ)
+            sage: f = (1 + x).add_bigoh(1)
+            sage: (f^(3/2)).prec()
+            1
+
+        The input has valuation one and relative precision one::
+
+            sage: P.<x> = PuiseuxSeriesRing(QQ)
+            sage: f = (x + x^2).add_bigoh(2)
+            sage: (f^(-1/2)).prec()
+            1/2
+
+        In characteristic three the cube root of 1 + x is 1 + x^(1/3)::
+
+            sage: P.<x> = PuiseuxSeriesRing(GF(3))
+            sage: f = (1 + x).add_bigoh(1)
+            sage: (f^(2/3)).prec()
+            1/3
         """
         cdef PuiseuxSeries self = _self
         cdef LaurentSeries l
@@ -506,8 +527,22 @@ cdef class PuiseuxSeries(AlgebraElement):
         else:
             if not self.is_monomial():
                 raise ValueError('can only exponentiate single term by rational')
-            l = self._l.V(numer)
             e = self._e * int(denom)
+            prec = self._l.prec()
+            if prec is infinity:
+                l = self._l.V(numer)
+            else:
+                # In the new Laurent variable, the leading exponent is
+                # multiplied by numer. The relative precision scales with
+                # denom, except for the inseparable part of the root.
+                v = self._l.valuation()
+                scale = denom
+                p = self.base_ring().characteristic()
+                if p > 0:
+                    while scale % p == 0:
+                        scale //= p
+                l = self._l.truncate(prec).V(numer)
+                l = l.add_bigoh(v * numer + (prec - v) * scale)
         return type(self)(self._parent, l, e)
 
     cpdef _richcmp_(self, right_r, int op):
