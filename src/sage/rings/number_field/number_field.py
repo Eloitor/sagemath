@@ -3609,14 +3609,35 @@ class NumberField_generic(WithEqualityById, number_field_base.NumberField):
             ....:     for P, k in I.factor()
             ....: )
             True
+
+        Only the strongest compatible condition at each prime is needed::
+
+            sage: K = QuadraticField(2, 'a')
+            sage: x = K.idealchinese([K.ideal(2), K.ideal(4)], [1, 3])
+            sage: x - 3 in K.ideal(4)
+            True
+            sage: K.idealchinese([K.ideal(2), K.ideal(4)], [1, 2])
+            Traceback (most recent call last):
+            ...
+            ValueError: incompatible residues at a common prime ideal
         """
-        factorizations = [I.factor() for I in ideals]
-        y = [a for a, f in zip(residues, factorizations) for _ in f]
-        x = pari.Mat([
-            pari.Col([p.pari_prime(), k])
-            for f in factorizations
-            for p, k in f
-        ]).mattranspose()
+        # PARI expects each prime to occur only once. Keep the
+        # strongest local condition, checking agreement on the overlap.
+        local = {}
+        for I, a in zip(ideals, residues, strict=True):
+            for p, k in I.factor():
+                if p in local:
+                    j, b = local[p]
+                    if (self(a) - self(b)).valuation(p) < min(j, k):
+                        raise ValueError("incompatible residues at a common prime ideal")
+                    if j >= k:
+                        continue
+                local[p] = k, a
+        if not local:
+            return self.zero()
+        y = [a for k, a in local.values()]
+        x = pari.Mat([pari.Col([p.pari_prime(), k])
+                      for p, (k, a) in local.items()]).mattranspose()
         r = self.pari_nf().idealchinese(x, y)
         return self(r)
 
