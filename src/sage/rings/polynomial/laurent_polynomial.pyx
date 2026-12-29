@@ -454,10 +454,51 @@ cdef class LaurentPolynomial_univariate(LaurentPolynomial):
             sage: 1/g
             1/2*s^-1
 
-        ALGORITHM: A Laurent polynomial is a unit if and only if its "unit
-        part" is a unit.
+        Over a domain a unit has just one term. Over a residue class
+        ring it must reduce to a nonzero monomial modulo every prime
+        divisor of the modulus.
+
+        Modulo 9 the product of 1 + 3x and 1 − 3x is 1::
+
+            sage: L.<x> = LaurentPolynomialRing(Zmod(9))
+            sage: f = 1 + 3*x
+            sage: f.is_unit(), f*(1 - 3*x)
+            (True, 1)
+            sage: f^(-2) * f^2
+            1
+            sage: (1 + x).is_unit()
+            False
         """
-        return self.__u.is_term() and self.__u.coefficients()[0].is_unit()
+        if self.__u.is_term():
+            return self.__u.coefficients()[0].is_unit()
+        from sage.rings.abc import IntegerModRing
+        if not isinstance(self.base_ring(), IntegerModRing):
+            return False
+        return self._modular_unit_data() is not None
+
+    def _modular_unit_data(self):
+        r"""
+        Return a multiplier giving one plus a nilpotent, or no result.
+
+        Modulo every prime divisor, a unit is a monomial. Multiplication
+        by the reflected polynomial then gives a nonzero constant.
+        Conversely, a unit constant and nilpotent remaining coefficients
+        suffice, since there are finitely many of them.
+
+        TESTS::
+
+            sage: R.<t> = LaurentPolynomialRing(Zmod(9))
+            sage: (1 + t)._modular_unit_data() is None
+            True
+        """
+        reflected = self._parent({-i: c for i, c in self.dict().items()})
+        product = self * reflected
+        c = product[0]
+        if not c.is_unit():
+            return None
+        if any(not a.is_nilpotent() for i, a in product.dict().items() if i):
+            return None
+        return reflected * c.inverse_of_unit()
 
     def is_zero(self):
         """
@@ -1239,6 +1280,8 @@ cdef class LaurentPolynomial_univariate(LaurentPolynomial):
             )
         if right != r:
             raise ValueError("exponent must be an integer")
+        if right < 0 and not self.__u.is_constant() and self.is_unit():
+            return (~self) ** (-r)
         try:
             return self._parent.element_class(self._parent, self.__u**right, self.__n*right)
         except TypeError as err:
@@ -1376,6 +1419,13 @@ cdef class LaurentPolynomial_univariate(LaurentPolynomial):
             t^2/(t^4 + 2*t^2 + 1)
             sage: i.parent()
             Fraction Field of Univariate Polynomial Ring in t over Rational Field
+
+        Modulo 6 the polynomial 2 + 3x reduces to x modulo 2 and to 2 modulo 3::
+
+            sage: L.<x> = LaurentPolynomialRing(Zmod(6))
+            sage: f = 2 + 3*x
+            sage: f.inverse_of_unit() == 2 + 3*x^(-1)
+            True
         """
         cdef LaurentPolynomial_univariate ret
         if self.__u.is_constant():  # this has a single term c*x^n
@@ -1389,6 +1439,16 @@ cdef class LaurentPolynomial_univariate(LaurentPolynomial):
             R = self._parent.base_ring().fraction_field()
             P = self._parent.change_ring(R)
             return P.element_class(P, ~R(self.__u), -self.__n)
+        from sage.rings.abc import IntegerModRing
+        if isinstance(self.base_ring(), IntegerModRing):
+            inverse = self._modular_unit_data()
+            if inverse is not None:
+                # Each step squares the nilpotent error.
+                error = 1 - self * inverse
+                while error:
+                    inverse *= 1 + error
+                    error *= error
+                return inverse
         P = self._parent._R
         if self.__n < 0:
             return P.gen()**-self.__n / self.__u
