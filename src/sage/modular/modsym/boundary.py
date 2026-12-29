@@ -97,6 +97,7 @@ from sage.modular import cusps, dirichlet
 from sage.modular.modsym.manin_symbol import ManinSymbol
 from sage.modules import free_module
 from sage.modules.free_module_element import FreeModuleElement
+from sage.rings.integer import Integer
 from sage.rings.rational_field import Q as QQ
 from sage.structure.richcmp import richcmp, richcmp_method
 
@@ -535,9 +536,15 @@ class BoundarySpace(hecke.HeckeModule_generic):
             Traceback (most recent call last):
             ...
             TypeError: Coercion of 7 (of type <class 'sage.rings.integer.Integer'>) into Space of Boundary Modular Symbols for Congruence Subgroup Gamma0(15) of weight 2 over Rational Field not (yet) defined.
+
+        TESTS::
+
+            sage: B = ModularSymbols(11).boundary_space()
+            sage: B(0), B(Cusp(0))
+            (0, [0])
         """
         from .ambient import ModularSymbolsAmbient
-        if isinstance(x, int) and x == 0:
+        if isinstance(x, (int, Integer)) and x == 0:
             return BoundarySpaceElement(self, {})
 
         if isinstance(x, cusps.Cusp):
