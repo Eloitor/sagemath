@@ -895,11 +895,28 @@ class ModularFormsSpace(hecke.HeckeModule_generic):
             True
             sage: M.has_coerce_map_from(ModularForms(22,4))
             False
+
+        TESTS::
+
+            sage: chi = DirichletGroup(7).gen()^2
+            sage: M = ModularForms(chi, 4)
+            sage: N = ModularForms(chi^2, 4)
+            sage: M.has_coerce_map_from(N), N.has_coerce_map_from(M)
+            (False, False)
         """
         if isinstance(from_par, ModularFormsSpace):
             if from_par.ambient() == self:
                 return True
             if self.is_ambient() and self.group().is_subgroup(from_par.group()) and self.weight() == from_par.weight():
+                chi = self.character()
+                if chi is not None and not chi.is_trivial():
+                    source = from_par.character()
+                    if source is None:
+                        return False
+                    try:
+                        return chi.parent()(source) == chi
+                    except (TypeError, ValueError):
+                        return False
                 return True
 
         return False
