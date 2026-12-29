@@ -1294,6 +1294,17 @@ class LocalGeneric(Parent):
             sage: A = Zp(5)
             sage: matrix(A,[1,1]).smith_form(transformation=False, integral=False, exact=False)
             [1 + O(5^20)     O(5^20)]
+
+        Cancellation in sparse input must not certify an exact zero::
+
+            sage: A = matrix(Zp(3, 5), [[1, 1], [1, 1]], sparse=True)
+            sage: A.smith_form(transformation=False)
+            Traceback (most recent call last):
+            ...
+            PrecisionError: some elementary divisors indistinguishable from zero (try exact=False)
+            sage: D, U, V = A.smith_form(exact=False)
+            sage: D[1, 1], U * A * V == D
+            (O(3^5), True)
         """
         from sage.rings.infinity import infinity
         from .precision_error import PrecisionError
@@ -1306,6 +1317,10 @@ class LocalGeneric(Parent):
                 d, u, v = self._matrix_smith_form(M.transpose(), True, integral, exact)
                 return d.transpose(), v.transpose(), u.transpose()
             return self._matrix_smith_form(M.transpose(), False, integral, exact).transpose()
+        # Sparse storage discards zeros, including finite-precision
+        # cancellations created by elimination and error terms on D.
+        if M.is_sparse() and self._prec_type() in ('capped-rel', 'capped-abs'):
+            M = M.dense_matrix()
         smith = M.parent()(0)
         S = copy(M)
         Z = self.integer_ring()
