@@ -2167,7 +2167,16 @@ class pAdicAutomorphicForms(Module, UniqueRepresentation):
 
         - Cameron Franc (2012-02-20)
         - Marc Masdeu (2012-02-20)
+
+        TESTS::
+
+            sage: X = BruhatTitsQuotient(3, 5)
+            sage: A = X.padic_automorphic_forms(int(4), prec=9)
+            sage: A is X.padic_automorphic_forms(4, prec=9)
+            True
         """
+        if isinstance(U, int):
+            U = ZZ(U)
         return super().__classcall__(cls, domain, U,
                                      prec, t, R,
                                      overconvergent)
