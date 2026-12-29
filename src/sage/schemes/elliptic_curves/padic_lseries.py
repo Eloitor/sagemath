@@ -1204,7 +1204,7 @@ class pAdicLseriesSupersingular(pAdicLseries):
 
         - ``n`` -- (default: 2) a positive integer
         - ``quadratic_twist`` -- (default: +1) a fundamental discriminant of a
-          quadratic field, coprime to the conductor of the curve
+          quadratic field, coprime to `p` and to the conductor of the curve
         - ``prec`` -- (default: 5) maximal number of terms of the series to
           compute; to compute as many as possible just give a very large
           number for ``prec``; the result will still be correct.
@@ -1250,6 +1250,15 @@ class pAdicLseriesSupersingular(pAdicLseries):
             sage: lp = E.padic_lseries(2)
             sage: lp.series(10)
             O(alpha^-3) + (alpha^-4 + O(alpha^-3))*T + (alpha^-4 + O(alpha^-3))*T^2 + (alpha^-5 + alpha^-4 + O(alpha^-3))*T^3 + (alpha^-4 + O(alpha^-3))*T^4 + O(T^5)
+
+        TESTS::
+
+            sage: # needs eclib
+            sage: L = EllipticCurve('11a1').padic_lseries(19)
+            sage: L.series(2, quadratic_twist=-19, prec=1).prec()
+            Traceback (most recent call last):
+            ...
+            ValueError: quadratic twist (=-19) must be coprime to p (=19)
         """
         n = ZZ(n)
         if n < 1:
@@ -1271,6 +1280,8 @@ class pAdicLseriesSupersingular(pAdicLseries):
             else:
                 if not D.is_squarefree() or D % 4 != 1:
                     raise ValueError("quadratic_twist (=%s) must be a fundamental discriminant of a quadratic field" % D)
+            if gcd(D, self._p) != 1:
+                raise ValueError("quadratic twist (=%s) must be coprime to p (=%s)" % (D, self._p))
             if gcd(D, self._E.conductor()) != 1:
                 for ell in prime_divisors(D):
                     if valuation(self._E.conductor(), ell) > valuation(D, ell):
