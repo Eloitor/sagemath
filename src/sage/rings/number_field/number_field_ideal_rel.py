@@ -879,5 +879,5 @@ class NumberFieldFractionalIdeal_rel(NumberFieldFractionalIdeal):
         if not p.is_prime():
             raise ValueError("p (= %s) must be a prime" % p)
         if p.ring() != self.number_field():
-            raise ValueError("p (= %s) must be an ideal in %s" % self.number_field())
+            raise ValueError("p must be an ideal of the same number field")
         return self.absolute_ideal().valuation(p.absolute_ideal())

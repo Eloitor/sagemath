@@ -1480,6 +1480,20 @@ class NumberFieldIdeal(Ideal_generic):
             with defining polynomial x^5 + 2) must be nonzero
             sage: K.ideal(0).valuation(K.factor(2)[0][0])
             +Infinity
+
+        A prime of a different field cannot be used here::
+
+            sage: K = QuadraticField(2, 'a')
+            sage: P = QuadraticField(3, 'b').prime_above(2)
+            sage: K.ideal(2).valuation(P)
+            Traceback (most recent call last):
+            ...
+            ValueError: p must be an ideal of the same number field
+            sage: L = K.extension(polygen(ZZ)^2 - 3, 'c')
+            sage: L.ideal(2).valuation(P)
+            Traceback (most recent call last):
+            ...
+            ValueError: p must be an ideal of the same number field
         """
         if not isinstance(p, NumberFieldIdeal):
             p = self.number_field().ideal(p)
@@ -1488,7 +1502,7 @@ class NumberFieldIdeal(Ideal_generic):
         if not p.is_prime():
             raise ValueError("p (= %s) must be a prime" % p)
         if p.ring() != self.number_field():
-            raise ValueError("p (= %s) must be an ideal in %s" % self.number_field())
+            raise ValueError("p must be an ideal of the same number field")
         nf = self.number_field().pari_nf()
         return nf.idealval(self.pari_hnf(), p.pari_prime()).sage()
 
