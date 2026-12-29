@@ -851,8 +851,19 @@ class QuaternionAlgebra_ab(QuaternionAlgebra_abstract):
             sage: Q.<i,j,k> = QuaternionAlgebra(-3, -7)
             sage: Q.is_commutative()
             False
+
+        Split quaternion algebras have zero divisors::
+
+            sage: B = QuaternionAlgebra(1, 1)
+            sage: i = B.gen(0)
+            sage: (1+i)*(1-i), B.is_division_algebra(), B in Algebras(QQ).Division()
+            (0, False, False)
         """
-        cat = Algebras(base_ring).Division().FiniteDimensional()
+        cat = Algebras(base_ring).FiniteDimensional()
+        # A definite rational algebra is division. In general avoid
+        # assuming this axiom or factoring the parameters at construction.
+        if base_ring is QQ and a < 0 and b < 0:
+            cat = cat.Division()
         Parent.__init__(self, base=base_ring, names=names, category=cat)
         self._a = a
         self._b = b
