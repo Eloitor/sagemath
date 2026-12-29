@@ -895,8 +895,19 @@ class ModularFormsSpace(hecke.HeckeModule_generic):
             True
             sage: M.has_coerce_map_from(ModularForms(22,4))
             False
+
+        TESTS::
+
+            sage: M = ModularForms(1, 4)
+            sage: N = ModularForms(1, 4, base_ring=GF(5))
+            sage: M.has_coerce_map_from(N), QQ.has_coerce_map_from(GF(5))
+            (False, False)
+            sage: M.has_coerce_map_from(ModularForms(1, 4, base_ring=ZZ))
+            True
         """
         if isinstance(from_par, ModularFormsSpace):
+            if not self.base_ring().has_coerce_map_from(from_par.base_ring()):
+                return False
             if from_par.ambient() == self:
                 return True
             if self.is_ambient() and self.group().is_subgroup(from_par.group()) and self.weight() == from_par.weight():
