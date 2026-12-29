@@ -2868,8 +2868,15 @@ cdef class PowerSeries(AlgebraElement):
             sage: f = t + t^2/factorial(2) + 2*t^3/factorial(3)
             sage: f.egf_to_ogf()
             t + t^2 + 2*t^3
+
+        The series x⁴ agrees with zero through degree three::
+
+            sage: A.<x> = PowerSeriesRing(QQ)
+            sage: O(x^4).egf_to_ogf()
+            O(x^4)
         """
-        return self.parent()([self[i] * arith.factorial(i) for i in range(self.degree() + 1)])
+        coeffs = [c * arith.factorial(i) for i, c in enumerate(self.list())]
+        return self.parent()(coeffs, prec=self.prec())
 
     def ogf_to_egf(self):
         r"""
@@ -2888,8 +2895,16 @@ cdef class PowerSeries(AlgebraElement):
             sage: f = t + t^2 + 2*t^3
             sage: f.ogf_to_egf()
             t + 1/2*t^2 + 1/3*t^3
+
+        A possible x⁴ term becomes x⁴/24::
+
+            sage: A.<x> = PowerSeriesRing(QQ)
+            sage: f = 1 + x + x^2 + O(x^4)
+            sage: f.ogf_to_egf()
+            1 + x + 1/2*x^2 + O(x^4)
         """
-        return self.parent()([self[i] / arith.factorial(i) for i in range(self.degree() + 1)])
+        coeffs = [c / arith.factorial(i) for i, c in enumerate(self.list())]
+        return self.parent()(coeffs, prec=self.prec())
 
     def __pari__(self):
         """
