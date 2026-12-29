@@ -465,6 +465,8 @@ class QuasiModularFormsElement(ModuleElement):
         EXAMPLES::
 
             sage: QM = QuasiModularForms(1)
+            sage: QM.zero().polynomial().parent() is QM.polynomial_ring()
+            True
             sage: (QM.0 + QM.1).polynomial()
             E4 + E2
             sage: (1/2 + QM.0 + 2*QM.1^2 + QM.0*QM.2).polynomial()
@@ -486,7 +488,8 @@ class QuasiModularFormsElement(ModuleElement):
         subs_dictionary = {}
         for idx, g in enumerate(modform_poly_gens):
             subs_dictionary[g] = poly_gens[idx]
-        return sum(f.to_polynomial().subs(subs_dictionary) * E2 ** exp for exp, f in enumerate(self._polynomial.coefficients(sparse=False)))
+        return sum((f.to_polynomial().subs(subs_dictionary) * E2 ** exp
+                    for exp, f in enumerate(self._polynomial.coefficients(sparse=False))), P.zero())
 
     to_polynomial = polynomial  # alias
 
