@@ -858,7 +858,7 @@ class QuaternionAlgebra_ab(QuaternionAlgebra_abstract):
         self._b = b
         if isinstance(base_ring, RationalField) and a.denominator() == 1 == b.denominator():
             self.Element = QuaternionAlgebraElement_rational_field
-        elif (isinstance(base_ring, NumberField) and base_ring.degree() > 2 and base_ring.is_absolute() and
+        elif (isinstance(base_ring, NumberField) and base_ring.is_absolute() and base_ring.degree() > 2 and
               a.denominator() == 1 == b.denominator() and base_ring.defining_polynomial().is_monic()):
             # This QuaternionAlgebraElement_number_field class is not
             # designed to work with elements of a quadratic field.  To
@@ -1384,6 +1384,15 @@ class QuaternionAlgebra_ab(QuaternionAlgebra_abstract):
             Traceback (most recent call last):
             ...
             ValueError: base field must be rational numbers or a number field
+
+        TESTS::
+
+            sage: K = QuadraticField(2, 'a')
+            sage: F = K.extension(polygen(K)^2 - 3, 'b')
+            sage: QuaternionAlgebra(F, -1, -1).is_totally_definite()
+            True
+            sage: QuaternionAlgebra(F, F.gen(), -1).is_totally_definite()
+            False
         """
         F = self.base_ring()
         if isinstance(F, RationalField):
@@ -1396,8 +1405,10 @@ class QuaternionAlgebra_ab(QuaternionAlgebra_abstract):
         # of just the number of them), we avoid a call of the `is_totally_real()`-
         # method by directly comparing the embedding list's length to the degree
         E = F.embeddings(AA)
-        return len(E) == F.degree() and all(F.hilbert_symbol(self._a, self._b, e) == -1
-                                            for e in E)
+        # At a real place the algebra ramifies exactly when both
+        # invariants are negative. This also works for relative fields.
+        return (len(E) == F.absolute_degree()
+                and all(e(self._a) < 0 and e(self._b) < 0 for e in E))
 
     @cached_method
     def ramified_places(self, inf=True):
