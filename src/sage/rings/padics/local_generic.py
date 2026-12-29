@@ -397,6 +397,17 @@ class LocalGeneric(Parent):
             5-adic Ring handled with relaxed arithmetics
             sage: K = R.change(field=True, check=False) ; K
             5-adic Field handled with relaxed arithmetics
+
+        The modulus must give the requested residue degree::
+
+            sage: L.<b> = Qq(9, 8)
+            sage: x = polygen(ZZ)
+            sage: L.change(q=27, modulus=x^3 - 3)
+            Traceback (most recent call last):
+            ...
+            ValueError: modulus does not give the requested residue field
+            sage: L.change(q=27, modulus=x^3 - x + 1).residue_field().order()
+            27
         """
         # We support both print_* and * for *=mode, pos, sep, alphabet
         for atr in ('print_mode', 'print_pos', 'print_sep', 'print_alphabet'):
@@ -547,7 +558,10 @@ class LocalGeneric(Parent):
             if isinstance(modulus.base_ring(), pAdicBaseGeneric):
                 modulus.change_ring(ring)
             functor.polys = [modulus]
-        return functor(ring)
+        result = functor(ring)
+        if q is not None and result.residue_field().order() != q:
+            raise ValueError("modulus does not give the requested residue field")
+        return result
 
     def precision_cap(self):
         r"""
