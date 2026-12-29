@@ -2894,9 +2894,16 @@ class DirichletGroup_class(WithEqualityById, Parent):
             sage: DirichletGroup(20,GF(5)).decomposition()
             [Group of Dirichlet characters modulo 4 with values in Finite Field of size 5,
              Group of Dirichlet characters modulo 5 with values in Finite Field of size 5]
+
+        TESTS::
+
+            sage: G = DirichletGroup(15, CyclotomicField(4), zeta=-1)
+            sage: G.order(), prod(H.order() for H in G.decomposition())
+            (4, 4)
         """
         R = self.base_ring()
-        return Sequence([DirichletGroup(p**r, R)
+        return Sequence([DirichletGroup(p**r, R, zeta=self._zeta,
+                                        zeta_order=self._zeta_order)
                          for p, r in factor(self.modulus())],
                         cr=True,
                         universe=Objects())
