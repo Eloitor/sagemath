@@ -538,11 +538,25 @@ class AlgebraicWeight(WeightCharacter):
             True
             sage: kappa(13 + 4*29 + 11*29^2 + O(29^3))
             9 + 21*29 + 27*29^2 + O(29^3)
+
+        TESTS::
+
+            sage: k = pAdicWeightSpace(3)(0)
+            sage: k(Qp(3)(0, 0))
+            Traceback (most recent call last):
+            ...
+            sage.rings.padics.precision_error.PrecisionError: Precision too low
+            sage: k(Qp(3)(0)), k(Qp(3)(1, 1)) == 1
+            (0, True)
         """
         if isinstance(x, pAdicGenericElement):
             if x.parent().prime() != self._p:
                 raise TypeError("x must be an integer or a %s-adic integer" % self._p)
-            if self._p**(x.precision_absolute()) < self._chi.conductor():
+            if x.precision_absolute() < 1:
+                raise PrecisionError("Precision too low")
+            if x.valuation() > 0:
+                return 0
+            if x.precision_absolute() < self._chi.modulus().valuation(self._p):
                 raise PrecisionError("Precision too low")
             xint = x.lift()
         else:
