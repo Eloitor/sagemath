@@ -2145,10 +2145,50 @@ cdef class pAdicGenericElement(LocalGenericElement):
             ....:             continue
             ....:         q = QQ(i)/QQ(j)
             ....:         assert q == R(q).rational_reconstruction()
+
+        Reconstruct a scalar only if its extension coordinates permit it::
+
+            sage: K.<a> = Qq(9, 8)
+            sage: K(3/7).rational_reconstruction()
+            3/7
+            sage: (1+a).rational_reconstruction()
+            Traceback (most recent call last):
+            ...
+            ArithmeticError: nonconstant extension coordinates
+            sage: x = polygen(ZZ)
+            sage: L.<t> = Qp(3, 8).extension(x^2 + 3*x + 3)
+            sage: L(1/21).rational_reconstruction()
+            1/21
+            sage: t.rational_reconstruction()
+            Traceback (most recent call last):
+            ...
+            ArithmeticError: valuation incompatible with a rational number
+            sage: M.<s> = K.extension(x^2 - 3)
+            sage: M(-3/7).rational_reconstruction()
+            -3/7
         """
         if self.is_zero(self.precision_absolute()):
             return Rational(0)
         p = self.parent().prime()
+        R = self.parent()
+        if R.absolute_degree() > 1:
+            # Remove a power of p, not just a power of the uniformizer.
+            e = R.absolute_e()
+            v, rem = divmod(self.valuation(), e)
+            if rem:
+                raise ArithmeticError("valuation incompatible with a rational number")
+            unit = self.unit_part()
+            if v and e != 1:
+                unit *= R(p).unit_part().inverse_of_unit()**v
+            while R.absolute_degree() > 1:
+                coeffs = unit._polynomial_list(pad=True)
+                if any(coeffs[1:]):
+                    raise ArithmeticError("nonconstant extension coordinates")
+                R = R.base_ring()
+                unit = R(coeffs[0])
+            prec = (self.precision_relative() + e - 1) // e
+            from sage.arith.misc import rational_reconstruction
+            return Rational(p)**v * rational_reconstruction(unit.lift(), p**prec)
         alpha = self.unit_part().lift()
         m = Integer(p**self.precision_relative())
         from sage.arith.misc import rational_reconstruction
