@@ -601,6 +601,10 @@ class pAdicExtensionGeneric(pAdicGeneric):
             (O(5^7), 1 + O(5^7), O(5^7))
             sage: to_W(a)
             (a + O(5^20), O(5^20))
+            sage: K.free_module(map=False) is V
+            True
+            sage: L.free_module(base=Qp(5), map=False) is W0
+            True
             sage: to_W0(a + O(5^7))
             (O(5^7), 1 + O(5^7), O(5^7), O(5^7), O(5^7), O(5^7))
             sage: to_W(pi)
@@ -633,6 +637,8 @@ class pAdicExtensionGeneric(pAdicGeneric):
             return super().free_module(base=base, basis=basis, map=map)
         else:
             raise NotImplementedError
+        if not map:
+            return V
         FromV = Hom(V, self)
         ToV = Hom(self, V)
         from_V = FromV.__make_element_class__(from_V)(FromV)
