@@ -113,11 +113,23 @@ class ManinSymbolList(Parent):
             False
             sage: m1 < m3
             False
+
+        TESTS::
+
+            sage: from sage.modular.modsym.manin_symbol_list import ManinSymbolList_character
+            sage: e = DirichletGroup(5).gen(0)
+            sage: A, B = [ManinSymbolList_character(c, 3) for c in (e, ~e)]
+            sage: A.index((0, 2, 0))[1], B.index((0, 2, 0))[1], A == B
+            (zeta4, -zeta4, False)
         """
         if not isinstance(other, ManinSymbolList):
             return NotImplemented
-        return richcmp((self._weight, self._symbol_list),
-                       (other._weight, other._symbol_list), op)
+
+        def key(symbols):
+            chi = (symbols.character(),) if isinstance(symbols, ManinSymbolList_character) else ()
+            return symbols._weight, symbols._symbol_list, chi
+
+        return richcmp(key(self), key(other), op)
 
     def symbol_list(self):
         """
