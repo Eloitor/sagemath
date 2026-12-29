@@ -3462,6 +3462,15 @@ cdef class Matrix(Matrix1):
             sage: m = matrix.random(RR, 128)
             sage: from sage.doctest.util import ensure_interruptible_after
             sage: with ensure_interruptible_after(1): m.charpoly()
+
+        An inexact constant coefficient is not a trailing zero of the
+        monic characteristic polynomial::
+
+            sage: # needs sage.rings.padics
+            sage: R = ZpCA(3, 5)
+            sage: M = matrix(R, [[R(0, 2)]])
+            sage: M.charpoly(algorithm='df')[0], M.det() == 9
+            (O(3^2), True)
         """
 
         # Validate assertions
@@ -3536,10 +3545,9 @@ cdef class Matrix(Matrix1):
                 F[p] = s - A[p]
                 sig_check()
 
-        X = S.gen(0)
-        f = X**n + S(list(reversed(F)))
-
-        return f
+        # Include the leading term before polynomial normalization can
+        # discard finite-precision zeros at the high end of the tail.
+        return S(list(reversed(F)) + [R.one()])
 
     def fcp(self, var='x'):
         """
