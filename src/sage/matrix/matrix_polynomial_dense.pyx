@@ -784,6 +784,14 @@ cdef class Matrix_polynomial_dense(Matrix_generic_dense):
             polynomials with matrix coefficients when the matrix size is
             "large" and the degree "small", see
             :issue:`31472#comment:5`.
+
+        At precision one the constant inverse is still a polynomial matrix::
+
+            sage: R.<x> = GF(5)[]
+            sage: A = matrix(R, [[x + 2]])
+            sage: B = A.inverse_series_trunc(1)
+            sage: B.parent() is A.parent() and (B*A).truncate(1).is_one()
+            True
         """
         if d <= 0:
             raise ValueError("the precision must be positive")
@@ -794,6 +802,9 @@ cdef class Matrix_polynomial_dense(Matrix_generic_dense):
         except ZeroDivisionError:
             raise ZeroDivisionError("the constant matrix term self(0)"
                                     " must be invertible")
+
+        if d == 1:
+            return inv_trunc.change_ring(self.base_ring())
 
         # in comments below, A=self, B=inv_trunc
         # at this point, B = A^{-1} mod x
