@@ -299,9 +299,18 @@ class PollackStevensModularSymbolspace(Module):
             False
             sage: M2.has_coerce_map_from(M4)
             True
+
+        TESTS::
+
+            sage: P, N = [PollackStevensModularSymbols(11, weight=0, sign=s) for s in (1, -1)]
+            sage: P.has_coerce_map_from(N), N.has_coerce_map_from(P)
+            (False, False)
+            sage: PollackStevensModularSymbols(11, weight=0).has_coerce_map_from(P)
+            True
         """
         if isinstance(other, PollackStevensModularSymbolspace):
             return (other.group() == self.group()
+                    and (not self.sign() or self.sign() == other.sign())
                     and self.coefficient_module().has_coerce_map_from(other.coefficient_module()))
 
         return False
