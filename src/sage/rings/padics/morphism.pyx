@@ -237,6 +237,23 @@ cdef class FrobeniusEndomorphism_padics(RingHomomorphism):
         """
         return self.__class__(self.domain(), self.power()*n)
 
+    def inverse(self):
+        """
+        Return the inverse Frobenius automorphism.
+
+        EXAMPLES::
+
+            sage: K.<a> = Qq(27, 8)
+            sage: F = K.frobenius_endomorphism()
+            sage: ~F == F^2
+            True
+            sage: F.inverse()(F(a)) == a
+            True
+            sage: (~(F^2) * F^2).is_identity()
+            True
+        """
+        return self ** (-1)
+
     def _composition(self, right):
         """
         Return ``self`` o ``right``.
