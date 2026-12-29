@@ -17022,10 +17022,21 @@ cdef class Matrix(Matrix1):
             [     O(2^4)  3 + O(2^4) 11 + O(2^4)]
             [          0           0  1 + O(2^5)]
             )
+
+        Clearing denominators must not change a scalar Smith form::
+
+            sage: R.<x> = GF(5)[]
+            sage: A = matrix(R.fraction_field(), [[1/x]])
+            sage: D, U, V = A.smith_form(integral=R)
+            sage: D == U*A*V == A and U.base_ring() is R and V.base_ring() is R
+            True
+            sage: A.smith_form(integral=R, transformation=False) == A
+            True
         """
         R = self.base_ring()
         if hasattr(R, '_matrix_smith_form'):
             return R._matrix_smith_form(self, transformation=transformation, integral=integral, exact=exact)
+        original = self
         if integral is True:
             integral = R.ring_of_integers()
         elif integral is R:
@@ -17041,8 +17052,8 @@ cdef class Matrix(Matrix1):
             right_mat = self.new_matrix(self.ncols(), self.ncols(), 1)
         if self == 0 or (self.nrows() <= 1 and self.ncols() <= 1):
             if transformation:
-                return self.__copy__(), left_mat, right_mat
-            return self.__copy__()
+                return original.__copy__(), left_mat, right_mat
+            return original.__copy__()
 
         # data type checks on R
         if not R.is_integral_domain() or not R.is_noetherian():
