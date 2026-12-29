@@ -455,10 +455,19 @@ class FiniteExtensionFromInfiniteValuation(MappedValuation_base, DiscreteValuati
             sage: u,uu = v.extensions(L)
             sage: u.separating_element([w,uu]) # indirect doctest
             1/20*t + 7/20
+
+        A scaled valuation can require the generic fallback::
+
+            sage: K = QuadraticField(-1, 'i')
+            sage: v = K.valuation(3)
+            sage: w = 2*K.valuation(7)
+            sage: x = v.separating_element([w])
+            sage: v(x) > 0 and w(x) < 0
+            True
         """
         if isinstance(other, FiniteExtensionFromInfiniteValuation):
             return self.domain()(self._base_valuation._weakly_separating_element(other._base_valuation))
-        super()._weakly_separating_element(other)
+        return super()._weakly_separating_element(other)
 
     def _relative_size(self, x):
         r"""
