@@ -658,8 +658,18 @@ class OverconvergentModularFormsSpace(Module):
             sage: M.gen(30)
             3-adic overconvergent modular form of weight-character 2
              with q-expansion O(q^4)
+
+        TESTS::
+
+            sage: M = OverconvergentModularForms(3, 0, 1/2, prec=6)
+            sage: M.gen(-1).q_expansion()
+            Traceback (most recent call last):
+            ...
+            IndexError: generator index must be nonnegative
         """
 
+        if i < 0:
+            raise IndexError("generator index must be nonnegative")
         return OverconvergentModularFormElement(self, gexp=self._gsr.gen()**i)
 
     def _repr_(self):
