@@ -938,35 +938,46 @@ cdef class Matrix_polynomial_dense(Matrix_generic_dense):
             sage: A.solve_left_series_trunc(B, 3)
             [0 0 0 0 0]
             [0 0 0 0 0]
+
+        The zero map has zero image modulo the requested power of x::
+
+            sage: R.<x> = GF(5)[]
+            sage: A = matrix(R, 2, 1)
+            sage: A.solve_left_series_trunc(vector(R, [x^3]), 3)
+            (0, 0)
+            sage: A.solve_left_series_trunc(matrix(R, [[x^2]]), 3)
+            Traceback (most recent call last):
+            ...
+            ValueError: matrix equation has no solutions
+            sage: matrix(R, 0, 1).solve_left_series_trunc(vector(R, [x^3]), 3)
+            ()
+            sage: matrix(R, 2, 0).solve_left_series_trunc(vector(R, 0), 0)
+            Traceback (most recent call last):
+            ...
+            ValueError: the precision must be positive
         """
         from sage.structure.element import Vector
         from sage.matrix.constructor import matrix
         from sage.matrix.constructor import vector
+        if d <= 0:
+            raise ValueError("the precision must be positive")
         if isinstance(B, Vector):
             if self.ncols() != B.degree():
                 raise ValueError("number of columns of self must equal "
                                  "degree of right-hand side")
-            if self.ncols() == 0:
-                return vector(self.base_ring(), self.nrows())
-            if self.nrows() == 0:
-                if not B.is_zero():
+            if self.is_zero():
+                if not B.row().truncate(d).is_zero():
                     raise ValueError("matrix equation has no solutions")
-                else:
-                    return vector(self.base_ring(), 0)
+                return vector(self.base_ring(), self.nrows())
         else:
             if self.ncols() != B.ncols():
                 raise ValueError("number of columns of self must equal "
                                  "number of columns of right-hand side")
-            if self.ncols() == 0:
-                return matrix(self.base_ring(), B.nrows(), self.nrows())
-            if self.nrows() == 0:
-                if not B.is_zero():
+            if self.is_zero():
+                if not B.truncate(d).is_zero():
                     raise ValueError("matrix equation has no solutions")
-                else:
-                    return matrix(self.base_ring(), B.nrows(), 0)
+                return matrix(self.base_ring(), B.nrows(), self.nrows())
 
-        if d <= 0:
-            raise ValueError("the precision must be positive")
         try:
             # case where self is square, with invertible constant term
             precA = 1+self.degree()
