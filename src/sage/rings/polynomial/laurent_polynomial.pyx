@@ -1692,8 +1692,10 @@ cdef class LaurentPolynomial_univariate(LaurentPolynomial):
         """
         Return the valuation of ``self``.
 
-        The valuation of a Laurent polynomial `t^n u` is `n` plus the
-        valuation of `u`.
+        By default, return the order at zero. If ``p`` is a prime
+        polynomial in the underlying polynomial ring or ``infinity``,
+        return the valuation at that place. The factor `t^n` contributes
+        `n` at zero, `-n` at infinity and zero at other finite places.
 
         EXAMPLES::
 
@@ -1704,8 +1706,28 @@ cdef class LaurentPolynomial_univariate(LaurentPolynomial):
             -1
             sage: g.valuation()
             0
+
+        The shift contributes the valuation of the variable at the
+        specified place::
+
+            sage: R.<t> = LaurentPolynomialRing(QQ)
+            sage: x = R.polynomial_ring().gen()
+            sage: f = (t + 1)/t^2
+            sage: f.valuation(x), f.valuation(x + 1), f.valuation(x + 2)
+            (-2, 1, 0)
+            sage: f.valuation(infinity)
+            1
+            sage: t.valuation(infinity)
+            -1
+            sage: R.zero().valuation(infinity)
+            +Infinity
         """
-        return self.__n + self.__u.valuation(p)
+        if p is None:
+            return self.__n + self.__u.valuation()
+        v = self.__u.valuation(p)
+        if self.__n:
+            v += self.__n * self.__u.parent().gen().valuation(p)
+        return v
 
     def truncate(self, n):
         """
