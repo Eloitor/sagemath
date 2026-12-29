@@ -747,8 +747,28 @@ class MapFreeModuleToOneStep(pAdicModuleIsomorphism):
             sage: v = V([1,2,3])
             sage: fr(v)
             (3*a^2 + 2*a + 1) + O(5^20)
+
+        The last coordinate can have one fewer base digit::
+
+            sage: L.<t> = Qp(3, 8).extension(polygen(ZZ)^2 - 3)
+            sage: V, build, coords = L.free_module()
+            sage: build(coords(L(3, 3)))
+            t^2 + O(t^3)
+            sage: build(coords(L(3, 3)), 2)
+            O(t^2)
+            sage: build(coords(L(0, -3)))
+            O(t^-3)
+            sage: A.<s> = ZpCA(3, 8).extension(polygen(ZZ)^2 - 3)
+            sage: V, build, coords = A.free_module()
+            sage: build(coords(A(3, 3)))
+            s^2 + O(s^3)
         """
-        return self.codomain()(list(x))
+        L = self.codomain()
+        if L._implementation == 'NTL' and L.relative_e() > 1:
+            # The NTL list constructor uses one modulus for all entries.
+            # Shifting each coordinate first gives it precision e*N_i + i.
+            return sum((L(c) << i for i, c in enumerate(x)), L.zero())
+        return L(list(x))
 
     def _call_with_args(self, x, args=(), kwds={}):
         """
@@ -760,7 +780,10 @@ class MapFreeModuleToOneStep(pAdicModuleIsomorphism):
             sage: fr(v, 7)
             (3*a^2 + 2*a + 1) + O(5^7)
         """
-        return self.codomain()(list(x), *args, **kwds)
+        L = self.codomain()
+        if L._implementation == 'NTL' and L.relative_e() > 1:
+            return L(self._call_(x), *args, **kwds)
+        return L(list(x), *args, **kwds)
 
 
 class MapOneStepToFreeModule(pAdicModuleIsomorphism):
