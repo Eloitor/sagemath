@@ -1791,6 +1791,15 @@ class ModularFormsSpace(hecke.HeckeModule_generic):
             Traceback (most recent call last):
             ...
             ArithmeticError: vector is not in free module
+
+        TESTS::
+
+            sage: M = ModularForms(1, 12)
+            sage: q = PowerSeriesRing(QQ, 'q').gen()
+            sage: M.find_in_space(q + O(q^3), forms=[q + O(q^2)], prec=3)
+            Traceback (most recent call last):
+            ...
+            ValueError: you need at least 3 terms of precision
         """
         if forms is None or (forms == []):
             B = self._q_expansion_module()
@@ -1804,6 +1813,8 @@ class ModularFormsSpace(hecke.HeckeModule_generic):
             else:
                 n = prec
             V = self.base_ring()**n
+            if any(isinstance(g, PowerSeries) and g.prec() < n for g in forms):
+                raise ValueError('you need at least %s terms of precision' % n)
             w = [V(g.padded_list(n)) for g in forms]
             if indep:
                 B = V.span_of_basis(w)
