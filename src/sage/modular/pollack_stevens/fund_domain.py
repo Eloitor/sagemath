@@ -306,7 +306,7 @@ class PollackStevensModularDomain(SageObject):
             [0, 2, 3, 4, 5, 6, 8, 9, 11, 13, 14, 16, 17, 19, 20, 23, 24, 26, 28]
         """
         if n is None:
-            return self._indices
+            return list(self._indices)
         return self._indices[n]
 
     def reps(self, n=None):
@@ -344,9 +344,20 @@ class PollackStevensModularDomain(SageObject):
             [ 0 -1]  [ 1  0]  [-1 -1]  [ 1 -1]
             [ 1  1], [-1  1], [ 2  1], [-1  2]
             ]
+
+        TESTS::
+
+            sage: from sage.modular.pollack_stevens.fund_domain import ManinRelations
+            sage: R = ManinRelations(11)
+            sage: R.reps().clear()
+            sage: R.equivalent_rep(R.gen(0)) == R.gen(0)
+            True
+            sage: R.indices().clear()
+            sage: len(R.indices()) == R.ngens()
+            True
         """
         if n is None:
-            return self._reps
+            return list(self._reps)
         return self._reps[n]
 
     def relations(self, A=None):
