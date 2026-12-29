@@ -304,6 +304,15 @@ class LocalGeneric(Parent):
             sage: ZpCA(3).change(field=True)
             3-adic Field with capped relative precision 20
 
+        Staying in a ring of integers preserves its precision model::
+
+            sage: R.<a> = ZqFM(9, 4)
+            sage: R.change(field=False) is R
+            True
+            sage: S.<b> = ZqCA(9, 4)
+            sage: S.change(field=False) is S
+            True
+
         You can also change print modes::
 
             sage: R = Zp(5).change(prec=5, print_mode='digits')
@@ -440,7 +449,7 @@ class LocalGeneric(Parent):
             from .padic_printing import _printer_defaults
             kwds['alphabet'] = _printer_defaults.alphabet()[:p]
         # For fraction fields of fixed-mod rings, we need to explicitly set show_prec = False
-        if 'field' in kwds and 'type' not in kwds:
+        if kwds.get('field') and 'type' not in kwds:
             if self._prec_type() == 'capped-abs':
                 kwds['type'] = 'capped-rel'
             elif self._prec_type() == 'fixed-mod':
