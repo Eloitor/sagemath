@@ -930,11 +930,10 @@ class BruhatTitsHarmonicCocycles(AmbientHeckeModule, UniqueRepresentation):
 
     def _coerce_map_from_(self, S):
         r"""
-        Can coerce from other BruhatTitsHarmonicCocycles or from
-        pAdicAutomorphicForms, also from 0.
+        Test for a coercion from another space of harmonic cocycles.
 
-        OUTPUT: boolean; ``True`` if and only if ``self`` is a space of
-        BruhatTitsHarmonicCocycles or pAdicAutomorphicForms
+        Conversion from automorphic forms is explicit since there is
+        already a coercion in the other direction.
 
         EXAMPLES::
 
@@ -944,7 +943,7 @@ class BruhatTitsHarmonicCocycles(AmbientHeckeModule, UniqueRepresentation):
             sage: A(H.basis()[0]) # indirect doctest
             p-adic automorphic form of cohomological weight 0
         """
-        if isinstance(S, (BruhatTitsHarmonicCocycles, pAdicAutomorphicForms)):
+        if isinstance(S, BruhatTitsHarmonicCocycles):
             if S._k != self._k:
                 return False
             return S._X == self._X
@@ -1027,6 +1026,16 @@ class BruhatTitsHarmonicCocycles(AmbientHeckeModule, UniqueRepresentation):
             Harmonic cocycle with values in Sym^0 Q_3^2
             sage: H(0)
             Harmonic cocycle with values in Sym^0 Q_3^2
+
+        Undo the change of coordinates at each edge in positive
+        cohomological weight::
+
+            sage: X = BruhatTitsQuotient(3, 5)
+            sage: H = X.harmonic_cocycles(4, prec=10)
+            sage: A = X.padic_automorphic_forms(4, prec=10)
+            sage: h = H.gen(0)
+            sage: H(A(h)) == h
+            True
         """
         if type(x) is sage.modules.free_module_element.FreeModuleElement_generic_dense:
             vmat = MatrixSpace(self._R, 1, self.dimension())(x)
@@ -1043,7 +1052,14 @@ class BruhatTitsHarmonicCocycles(AmbientHeckeModule, UniqueRepresentation):
             if isinstance(parent, BruhatTitsHarmonicCocycles):
                 return self.element_class(self, [self._U(o) for o in x._F])
             if isinstance(parent, pAdicAutomorphicForms):
-                tmp = [self._E[ii].rep * self._U(x._F[ii]) for ii in range(self._nE)]
+                if parent._source != self._X or parent._n != self._k - 2:
+                    raise TypeError("incompatible quotient or weight")
+                # Only the first half of the values correspond to the
+                # chosen orientations. Undo the action of e.rep.inverse().
+                tmp = []
+                for i, e in enumerate(self._E):
+                    moments = [x._value[i].moment(j) for j in range(self._k - 1)]
+                    tmp.append(self._Sigma0(e.rep, check=False) * self._U(moments))
                 return self.element_class(self, tmp)
         if x == 0:
             tmp = [self._U([0] * (self.weight() - 1))] * self._X._num_edges
