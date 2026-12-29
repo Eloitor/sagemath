@@ -347,6 +347,18 @@ cdef class LocalGenericElement(CommutativeRingElement):
             sage: a = F(0)
             sage: a.slice(0,None)
             0
+
+        Clipping the start preserves the step progression::
+
+            sage: L.<t> = Qp(3, 8).extension(polygen(ZZ)^2 - 3)
+            sage: (t + t^2).slice(0, 4, 2)
+            t^2 + O(t^4)
+            sage: (t + t^2).slice(-2, 4, 3)
+            t + O(t^4)
+            sage: Qp(3)(1).slice(-1, 4, 2)
+            O(3^4)
+            sage: L.zero().slice(0, 4, 2)
+            O(t^4)
         """
         if k is None:
             k = 1
@@ -370,9 +382,14 @@ cdef class LocalGenericElement(CommutativeRingElement):
             stop -= self.valuation()
 
         # make sure that start and stop are nonnegative
-        if start<0:
-            i += -start  # fix the value of ppow below
-            start = 0
+        if start < 0:
+            if stop <= 0:
+                return self.parent().zero().add_bigoh(min(j, self.precision_absolute()))
+            # Skip whole steps so that the selected exponents still
+            # belong to the progression i, i+k, i+2k, ...
+            skip = ((-start + k - 1) // k) * k
+            i += skip
+            start += skip
         stop = max(stop, 0)
 
         # the increase of the pi-power in every step
