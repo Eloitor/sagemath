@@ -265,9 +265,16 @@ class Gamma_class(CongruenceSubgroup):
 
             sage: Gamma(7).are_equivalent(Cusp(2/3), Cusp(5/4))
             True
+
+        Accept the same cusp inputs as the transformation search::
+
+            sage: G = Gamma(5)
+            sage: G.are_equivalent(oo, 1/5)
+            True
         """
         if trans:
             return CongruenceSubgroup.are_equivalent(self, x,y,trans=trans)
+        x, y = Cusp(x), Cusp(y)
         N = self.level()
         u1,v1 = (x.numerator() % N, x.denominator() % N)
         u2,v2 = (y.numerator(), y.denominator())
