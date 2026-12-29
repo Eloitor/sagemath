@@ -925,7 +925,12 @@ class BruhatTitsHarmonicCocycles(AmbientHeckeModule, UniqueRepresentation):
             sage: H = X.harmonic_cocycles(2,prec=10)
             sage: H.an_element() # indirect doctest
             Harmonic cocycle with values in Sym^0 Q_5^2
+            sage: H = BruhatTitsQuotient(3, 2).harmonic_cocycles(2, prec=8)
+            sage: H.dimension(), H.an_element() == 0
+            (0, True)
         """
+        if not self.rank():
+            return self.zero()
         return self.basis()[0]
 
     def _coerce_map_from_(self, S):
