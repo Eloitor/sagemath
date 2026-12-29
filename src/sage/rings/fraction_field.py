@@ -312,6 +312,23 @@ class FractionField_generic(ring.Field):
               To:   Fraction Field of Univariate Polynomial Ring in x over Integer Ring
             sage: f(L(1/7)) == 1/7
             True
+
+        The numerator may coerce to the underlying ring even though
+        the denominator only converts to the fraction field::
+
+            sage: K.<t> = Frac(QQ['t'])
+            sage: K(1, 1/t)
+            t
+            sage: K(1, pari('1/(t+1)'))                                                # needs sage.libs.pari
+            t + 1
+            sage: F = Frac(QQ['x,y'])
+            sage: d = pari('x+1/y')                                                    # needs sage.libs.pari
+            sage: F(1, d) == 1/F(d)                                                   # needs sage.libs.pari
+            True
+            sage: K(1, 0)
+            Traceback (most recent call last):
+            ...
+            ZeroDivisionError: ...
         """
         from sage.rings.number_field.number_field_base import NumberField
         from sage.rings.polynomial.laurent_polynomial_ring_base import (
@@ -360,8 +377,16 @@ class FractionField_generic(ring.Field):
             return CallableConvertMap(S, self, wrapper, parent_as_first_arg=False)
 
         if self._R.has_coerce_map_from(S):
-            return CallableConvertMap(S, self, self._element_class,
-                                      parent_as_first_arg=True)
+            def from_base(field, x, *args, **kwds):
+                try:
+                    return field._element_class(field, x, *args, **kwds)
+                except (TypeError, ValueError):
+                    if len(args) != 1 or kwds:
+                        raise
+                    # The second argument may itself have a denominator.
+                    return field._element_constructor_(field(x), args[0])
+
+            return CallableConvertMap(S, self, from_base, parent_as_first_arg=True)
 
         return None
 
