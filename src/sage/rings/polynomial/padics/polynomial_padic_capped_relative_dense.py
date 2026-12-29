@@ -862,15 +862,34 @@ class Polynomial_padic_capped_relative_dense(Polynomial_generic_cdv, Polynomial_
             (1 + O(3^10))*T + 2 + O(3^10)
             sage: f.precision_relative()
             [10, 10]
+
+        Compare the list with the individual coefficients, including zeros::
+
+            sage: f = R([1, 3, 0, K(0, 2)])
+            sage: f.precision_relative()
+            [10, 10, 0, 0]
+            sage: f.precision_relative() == [c.precision_relative() for c in f.list()]
+            True
+
+        Cancellation need not have been normalized yet::
+
+            sage: g = T - T
+            sage: g.precision_relative(1)
+            0
+            sage: g.precision_relative()
+            [0, 0]
         """
         if n is None:
-            self._normalize()
-            return copy.copy(self._relprecs)
+            if self._valaddeds is None:
+                self._comp_valaddeds()
+            return [Integer(0) if prec is infinity else prec - val
+                    for prec, val in zip(self._relprecs, self._valaddeds)]
         n = int(n)
         if n < 0 or n >= len(self._relprecs) or self._relprecs[n] is infinity:
             return Integer(0)
         if self._valaddeds is None:
-            return self._relprecs[n] - self._poly[n].valuation(self.base_ring().prime())
+            val = self._poly[n].valuation(self.base_ring().prime())
+            return max(Integer(0), self._relprecs[n] - val)
         return self._relprecs[n] - self._valaddeds[n]
 
     def valuation_of_coefficient(self, n=None):
