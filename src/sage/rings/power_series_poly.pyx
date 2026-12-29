@@ -593,9 +593,16 @@ cdef class PowerSeries_poly(PowerSeries):
             sage: f = 1 + t + t^4
             sage: f << 1
             t + t^2 + t^5
+
+        Removing five coefficients from a series known modulo x³ leaves no known coefficient::
+
+            sage: A.<x> = PowerSeriesRing(QQ)
+            sage: f = 1 + x + O(x^3)
+            sage: (f << -5).prec(), (f >> 5).prec(), f.shift(-5).prec()
+            (0, 0, 0)
         """
         if n:
-            return PowerSeries_poly(self._parent, self.__f << n, self._prec + n)
+            return PowerSeries_poly(self._parent, self.__f << n, max(0, self._prec + n))
         return self
 
     def __rshift__(PowerSeries_poly self, n):
