@@ -161,6 +161,22 @@ cdef class PuiseuxSeries(AlgebraElement):
             sage: R.<x> = PuiseuxSeriesRing(QQ)
             sage: p = x^(1/2) + x**3
             sage: TestSuite(p).run()
+
+        The ramification index is the denominator used to recover exponents from Laurent degrees::
+
+            sage: P.<x> = PuiseuxSeriesRing(QQ)
+            sage: P([1, 1], e=0).ramification_index()
+            Traceback (most recent call last):
+            ...
+            ValueError: ramification index must be a positive integer
+
+        An index of 3/2 violates the integer requirement::
+
+            sage: P.<x> = PuiseuxSeriesRing(QQ)
+            sage: P([1, 1], e=3/2)
+            Traceback (most recent call last):
+            ...
+            ValueError: ramification index must be a positive integer
         """
         AlgebraElement.__init__(self, parent)
         L = parent._laurent_series_ring
@@ -171,7 +187,7 @@ cdef class PuiseuxSeries(AlgebraElement):
                 e = (<PuiseuxSeries>f)._e
             else:
                 l = L((<PuiseuxSeries>f)._l)
-                e = L((<PuiseuxSeries>f)._e)
+                e = (<PuiseuxSeries>f)._e
         else:
             l = L(f)
 
@@ -181,6 +197,9 @@ cdef class PuiseuxSeries(AlgebraElement):
         # some methods need it as minimal as possible (for example
         # :meth:`laurent_series' or :meth:`power_series`)
         # --------------------------------------------------------
+        if e not in ZZ or e <= 0:
+            raise ValueError("ramification index must be a positive integer")
+        e = ZZ(e)
         exp_list = l.exponents()
         prec     = l.prec()
         if prec is infinity:
@@ -201,7 +220,7 @@ cdef class PuiseuxSeries(AlgebraElement):
                 l = l.add_bigoh(prec / d)
 
         self._l = l
-        self._e = int(abs(e))
+        self._e = e
 
     def __reduce__(self):
         """
