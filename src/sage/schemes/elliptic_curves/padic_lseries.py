@@ -1475,11 +1475,21 @@ class pAdicLseriesSupersingular(pAdicLseries):
             sage: L = E.padic_lseries(5)
             sage: L.Dp_valued_series(4)  # long time (9s on sage.math, 2011)
             (1 + 4*5 + O(5^2) + (4 + O(5))*T + (1 + O(5))*T^2 + (4 + O(5))*T^3 + (2 + O(5))*T^4 + O(T^5), 5^2 + O(5^3) + O(5^2)*T + (4*5 + O(5^2))*T^2 + (2*5 + O(5^2))*T^3 + (2 + 2*5 + O(5^2))*T^4 + O(T^5))
+
+        TESTS::
+
+            sage: # needs eclib
+            sage: L = EllipticCurve('37a1').padic_lseries(3)
+            sage: F = L.series(2, prec=5)
+            sage: F.prec(), [g.prec() for g in L.Dp_valued_series(2, prec=5)]
+            (3, [3, 3])
         """
         E = self._E
         p = self._p
         lps = self.series(n, quadratic_twist=quadratic_twist, prec=prec)
 
+        # The scalar series may have fewer terms than requested.
+        prec = lps.prec()
         # now split up the series in two lps = G + H * alpha
         R = lps.base_ring().base_ring()  # Qp
         QpT, T = PowerSeriesRing(R, 'T', prec).objgen()
