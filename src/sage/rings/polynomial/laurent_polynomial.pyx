@@ -1290,12 +1290,18 @@ cdef class LaurentPolynomial_univariate(LaurentPolynomial):
             t^-14 + 4*t^-12 + 6*t^-10 + 4*t^-8 + t^-6
             sage: f << 4
             1 + 4*t^2 + 6*t^4 + 4*t^6 + t^8
+
+        Multiplication by any power of x fixes zero::
+
+            sage: L.<x> = LaurentPolynomialRing(QQ)
+            sage: z = L.zero()
+            sage: z.shift(-1).is_square(), (z << 1).is_constant(), (z >> 1).variables()
+            (True, True, ())
         """
         cdef LaurentPolynomial_univariate ret
         ret = <LaurentPolynomial_univariate > self._new_c()
         ret.__u = self.__u
-        ret.__n = self.__n + k
-        # No need to normalize
+        ret.__n = 0 if self.is_zero() else self.__n + k
         return ret
 
     def __lshift__(LaurentPolynomial_univariate self, k):
@@ -1313,8 +1319,7 @@ cdef class LaurentPolynomial_univariate(LaurentPolynomial):
         cdef LaurentPolynomial_univariate ret
         ret = <LaurentPolynomial_univariate > self._new_c()
         ret.__u = self.__u
-        ret.__n = self.__n + k
-        # No need to normalize
+        ret.__n = 0 if self.is_zero() else self.__n + k
         return ret
 
     def __rshift__(LaurentPolynomial_univariate self, k):
@@ -1332,8 +1337,7 @@ cdef class LaurentPolynomial_univariate(LaurentPolynomial):
         cdef LaurentPolynomial_univariate ret
         ret = <LaurentPolynomial_univariate > self._new_c()
         ret.__u = self.__u
-        ret.__n = self.__n - k
-        # No need to normalize
+        ret.__n = 0 if self.is_zero() else self.__n - k
         return ret
 
     cpdef _div_(self, rhs):
