@@ -8718,6 +8718,18 @@ cdef class Matrix(Matrix1):
             [  5   8 510 316]
             sage: E == T * A
             True
+
+        TESTS:
+
+        Editing a transformation must not invalidate the next certificate::
+
+            sage: R.<x> = GF(5)[]
+            sage: A = matrix(R, [[1, x], [1, x+1]])
+            sage: E, T = A.echelon_form(transformation=True)
+            sage: T[0, 0] = 0
+            sage: E, U = A.echelon_form(transformation=True)
+            sage: U*A == E
+            True
         """
         cdef bint transformation = ('transformation' in kwds and kwds['transformation'])
         x = self.fetch('echelon_form')
@@ -8725,8 +8737,8 @@ cdef class Matrix(Matrix1):
             if not transformation:
                 return x
             y = self.fetch('echelon_transformation')
-            if y:
-                return (x, y)
+            if y is not None:
+                return (x, y.__copy__())
 
         E = self._echelon_copy()
         if algorithm == 'default':
@@ -8736,7 +8748,7 @@ cdef class Matrix(Matrix1):
         E.set_immutable()  # so we can cache the echelon form.
         self.cache('echelon_form', E)
         if v is not None:
-            self.cache('echelon_transformation', v)
+            self.cache('echelon_transformation', v.__copy__())
         self.cache('pivots', E.pivots())
 
         if transformation and v is not None:
