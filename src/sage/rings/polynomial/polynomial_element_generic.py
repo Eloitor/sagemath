@@ -1382,15 +1382,26 @@ class Polynomial_generic_cdv(Polynomial_generic_domain):
             sage: f.factor_of_slope(-1)                                                 # needs sage.geometry.polyhedron sage.rings.padics
             1 + O(5^20)
 
+        The factor at infinity records the multiplicity of the zero root
+        even when there are also nonzero roots::
+
+            sage: g = t^2 * (t + 5)
+            sage: g.factor_of_slope(infinity) == t^2
+            True
+            sage: g.factor_of_slope(1) == t + 5
+            True
+            sage: (t + 5).factor_of_slope(infinity) == 1
+            True
+
         AUTHOR:
 
         - Xavier Caruso (2013-03-20)
         """
         one = self.parent()(1)
         vertices = self.newton_polygon().vertices(copy=False)
+        if slope is Infinity and vertices:
+            return self.parent().gen() ** vertices[0][0]
         if len(vertices) < 2:
-            if slope is Infinity:
-                return self.parent().gen() ** self.degree()
             return one
         if slope is None:
             deg_first = vertices[0][0]
