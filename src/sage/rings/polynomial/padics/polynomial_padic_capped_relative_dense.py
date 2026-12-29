@@ -663,69 +663,43 @@ class Polynomial_padic_capped_relative_dense(Polynomial_generic_cdv, Polynomial_
 
     def _unsafe_mutate(self, n, value):
         """
-        It's a really bad idea to use this function for `p`-adic
-        polynomials.  There are speed issues, and it may not be
-        bug-free currently.
+        Replace coefficient `n` in place, rebuilding the precision data.
+
+        As with other mutable operations, use only on an unshared copy.
+
+        TESTS::
+
+            sage: R.<t> = Qp(3, 5)[]
+            sage: f = R([3])
+            sage: f._unsafe_mutate(3, 1)
+            sage: f.precision_absolute()
+            [6, +Infinity, +Infinity, 5]
+            sage: f._unsafe_mutate(3, 0)
+            sage: f.valuation(0)
+            1
+
+        The internal update method passes the outer polynomial to a bound method on its integer representative::
+
+            sage: K = Qp(3, 5)
+            sage: R.<t> = K[]
+            sage: f = R([1, 1])
+            sage: f._unsafe_mutate(1, 2) is None and f[1] == 2
+            True
         """
-        n = int(n)
-        value = self.base_ring()(value)
         if self.is_gen():
             raise ValueError("cannot modify generator")
+        n = Integer(n)
         if n < 0:
             raise IndexError("n must be >= 0")
-        if self._valbase is infinity:
+        K = self.base_ring()
+        value = K(value)
+        coeffs = self.list()
+        if n >= len(coeffs):
             if value._is_exact_zero():
                 return
-            self._valbase = value.valuation()
-            if value != 0:
-                self._poly._unsafe_mutate(self, n, value.unit_part().lift())
-                self._relprecs = [infinity] * n + [value.precision_relative()]
-            else:
-                self._relprecs = [infinity] * n + [0]
-            self._valaddeds = [infinity] * n + [0]
-            zero = self.base_ring()(0)
-            self._list = [zero] * n + [value]
-            self._normalized = True
-        elif value.valuation() >= self._valbase:
-            # _valbase and _normalized stay the same
-            if value != 0:
-                self._poly._unsafe_mutate(self, n, (value.__rshift__(self._valbase)).lift())
-            else:
-                self._poly._unsafe_mutate(self, n, 0)
-            if n < len(self._relprecs):
-                self._relprecs[n] = value.precision_absolute() - self._valbase
-                if self._valaddeds is not None:
-                    self._valaddeds[n] = value.valuation() - self._valbase
-                if self._list is not None:
-                    self._list[n] = value
-            else:
-                self._relprecs.extend([infinity] * (n - len(self._relprecs)) + [value.precision_absolute() - self._valbase])
-                if self._valaddeds is not None:
-                    self._valaddeds.extend([infinity] * (n - len(self._relprecs)) + [value.valuation() - self._valbase])
-                if self._list is not None:
-                    zero = self.base_ring()(0)
-                    self._list.extend([zero] * (n - len(self._relprecs)) + [value])
-        else:
-            basediff = self._valbase - value.valuation()
-            self._valbase = value.valuation()
-            if self._valaddeds is not None:
-                self._valaddeds = [c + basediff for c in self._valaddeds]
-            self._poly = self._poly * self.base_ring().prime_pow(basediff)
-            if value != 0:
-                self._poly._unsafe_mutate(self, n, value.unit_part().lift())
-            else:
-                self._poly._unsafe_mutate(self, n, 0)
-            if n < len(self._relprecs):
-                self._relprecs[n] = value.precision_relative()
-            else:
-                self._relprecs.extend([infinity] * (n - len(self._relprecs)) + [value.precision_relative()])
-            self._normalized = False
-            if self._list is not None:
-                if n < len(self._list):
-                    self._list[n] = value
-                else:
-                    zero = self._base_ring()(0)
-                    self._list.extend([zero] * (n - len(self._list)) + [value])
+            coeffs.extend([K.zero()] * (n + 1 - len(coeffs)))
+        coeffs[n] = value
+        self.__init__(self.parent(), coeffs, check=False)
 
     def __pari__(self, variable=None):
         """
