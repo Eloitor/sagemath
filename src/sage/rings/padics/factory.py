@@ -3287,6 +3287,16 @@ class pAdicExtension_class(UniqueFactory):
 
         See the documentation for :func:`Qq` for more information.
 
+        An unramified modulus can have a nontrivial leading unit::
+
+            sage: x = polygen(ZZ)
+            sage: K.<a> = Qq(9, 4, modulus=2*x^2 + 2)
+            sage: a^2 == -1 and a.norm() == 1
+            True
+            sage: R.<b> = Zq(9, 4, modulus=2*x^2 + 5)
+            sage: 2*b^2 == -5 and (b*b).residue() == b.residue()^2
+            True
+
         TESTS::
 
             sage: R = Zp(5,3)
@@ -3356,7 +3366,7 @@ class pAdicExtension_class(UniqueFactory):
             if exact_modulus.degree() <= 1:
                 raise NotImplementedError("degree of modulus must be at least 2")
             # need to add more checking here.
-            if not unram and not exact_modulus.is_monic():
+            if not exact_modulus.is_monic():
                 exact_modulus = exact_modulus / exact_modulus.leading_coefficient()
                 approx_modulus = approx_modulus / approx_modulus.leading_coefficient()
             if names is None:
