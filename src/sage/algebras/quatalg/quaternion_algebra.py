@@ -4111,13 +4111,27 @@ class QuaternionFractionalIdeal_rational(QuaternionFractionalIdeal):
             1 + 12*q^2 + 12*q^3 + 12*q^4 + 12*q^5 + 24*q^6 + 24*q^7 + 36*q^8 + 36*q^9 + O(q^10)
             sage: I.theta_series(10)
             1 + 12*q^2 + 12*q^3 + 12*q^4 + 12*q^5 + 24*q^6 + 24*q^7 + 36*q^8 + 36*q^9 + O(q^10)
+
+        TESTS::
+
+            sage: B = QuaternionAlgebra(-1, -1)
+            sage: i, j, k = B.gens()
+            sage: O = B.quaternion_order([1, i, j, k])
+            sage: I = O.unit_ideal()
+            sage: I.quadratic_form()([1,0,0,0]), I.theta_series_vector(3)
+            (1, (1, 8, 24))
+            sage: I.scale(1/2).theta_series_vector(3)
+            (1, 8, 24)
         """
         # first get the gram matrix
         gram_matrix = self.gram_matrix()
         # rescale so that there are no denominators
         gram_matrix, _ = gram_matrix._clear_denom()
-        # Make sure gcd of all entries is 1.
-        g = gram_matrix.gcd()
+        # Take the content of the polynomial, keeping the Hessian
+        # diagonal even. Clearing denominators can remove a factor of 2.
+        if any(d % 2 for d in gram_matrix.diagonal()):
+            gram_matrix *= 2
+        g = gcd([gram_matrix.gcd()] + [d // 2 for d in gram_matrix.diagonal()])
         if g != 1:
             gram_matrix = gram_matrix / g
         # now get the quadratic form
