@@ -1220,6 +1220,13 @@ class Polynomial_padic_capped_relative_dense(Polynomial_generic_cdv, Polynomial_
             ...
             PrecisionError: Not enough precision on the coefficient of t
 
+        The exact zero polynomial has no leading unit::
+
+            sage: R.zero().is_eisenstein()
+            False
+            sage: R.zero().is_eisenstein(secure=True)
+            False
+
         AUTHOR:
 
         - Xavier Caruso (2013-03)
@@ -1229,6 +1236,8 @@ class Polynomial_padic_capped_relative_dense(Polynomial_generic_cdv, Polynomial_
             raise PrecisionError("The degree of the polynomial is not determined")
         if self._valaddeds is None:
             self._comp_valaddeds()
+        if not self._relprecs:
+            return False
         compval = 1 - self._valbase
         valaddeds = self._valaddeds
         relprecs = self._relprecs
