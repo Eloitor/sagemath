@@ -520,6 +520,27 @@ class MPowerSeries(PowerSeries):
             ...
             AttributeError: 'sage.matrix.matrix_rational_dense.Matrix_rational_dense'
             object has no attribute 'add_bigoh'
+
+        For finite precision the images determine both the ring of the
+        error term and its order, even if the known part is constant::
+
+            sage: (1 + B.O(3))(z^2, z^3)
+            1 + O(z^6)
+            sage: B.O(3)(z, 0)
+            O(z^3)
+            sage: (s + B.O(3))(z^2, z^3)
+            z^2 + O(z^6)
+            sage: (s + B.O(3))(z, 1)
+            Traceback (most recent call last):
+            ...
+            TypeError: Substitution defined only for elements of positive valuation, unless self has infinite precision.
+            sage: s(z, 1)
+            z
+            sage: L.<u> = LaurentSeriesRing(QQ)
+            sage: (s + B.O(3))(u, u^-1)
+            Traceback (most recent call last):
+            ...
+            TypeError: Substitution defined only for elements of positive valuation, unless self has infinite precision.
         """
         from sage.misc.misc_c import prod
 
@@ -532,14 +553,31 @@ class MPowerSeries(PowerSeries):
             return self
 
         y = 0
+        prec = self.prec()
+        if prec is not infinity:
+            from sage.rings.laurent_series_ring_element import LaurentSeries
+            from sage.structure.element import coercion_model
+
+            if any(isinstance(a, (PowerSeries, LaurentSeries)) for a in x):
+                target = coercion_model.common_parent(*x)
+                if isinstance(target.zero(), (PowerSeries, LaurentSeries)):
+                    x = tuple(target(a) for a in x)
+                    order = min(a.valuation() for a in x)
+                    if order <= 0:
+                        raise TypeError("Substitution defined only for elements of positive "
+                                        "valuation, unless self has infinite precision.")
+                    if prec:
+                        prec *= order
+                    # A constant known part must also carry a series tail.
+                    y = target.zero()
         base_map = kwds.get('base_map')
         if base_map is None:
             base_map = lambda t: t
         for m, c in self.monomial_coefficients().items():
             y += base_map(c)*prod([x[i]**m[i] for i in range(n) if m[i] != 0])
-        if self.prec() == infinity:
+        if prec is infinity:
             return y
-        return y.add_bigoh(self.prec())
+        return y.add_bigoh(prec)
 
     def _value(self):
         """
