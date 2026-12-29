@@ -626,14 +626,24 @@ cdef class PuiseuxSeries(AlgebraElement):
             -7
             sage: p[100]
             0
+
+        Neither series has a term at the requested exponent::
+
+            sage: P.<x> = PuiseuxSeriesRing(QQ)
+            sage: x[3/2], (1 + x)[-1/2]
+            (0, 0)
         """
         if isinstance(r, slice):
             start, stop, step = r.start, r.stop, r.step
             n = slice(start * self._e, stop * self._e, step * self._e)
             return PuiseuxSeries(self._parent, self._l[start:stop:step], self._e)
         else:
-            n = int(r * self._e)
-            return self._l[n]
+            n = QQ(r) * self._e
+            if n.denominator() != 1:
+                if n >= self._l.prec():
+                    raise IndexError("coefficient not known")
+                return self.base_ring().zero()
+            return self._l[n.numerator()]
 
     def __iter__(self):
         """
