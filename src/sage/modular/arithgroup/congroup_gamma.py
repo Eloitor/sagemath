@@ -245,11 +245,18 @@ class Gamma_class(CongruenceSubgroup):
 
             sage: Gamma(7).reduce_cusp(Cusp(6,7))
             Infinity
+
+        Both signs give the same denominator modulo the level here::
+
+            sage: G = Gamma(5)
+            sage: x, y = Cusp(2/5), Cusp(3/5)
+            sage: G.are_equivalent(x, y), G.reduce_cusp(x), G.reduce_cusp(y)
+            (True, 2/5, 2/5)
         """
         N = self.level()
         c = Cusp(c)
         u,v = c.numerator() % N, c.denominator() % N
-        if (v > N//2) or (2*v == N and u > N//2):
+        if 2*v > N or (2*v in (0, N) and 2*u > N):
             u,v = -u,-v
         u,v = _lift_pair(u,v,N)
         return Cusp(u,v)
