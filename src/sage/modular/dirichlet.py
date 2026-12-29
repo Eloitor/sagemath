@@ -330,8 +330,8 @@ class DirichletCharacter(MultiplicativeGroupElement):
         """
         N = self.modulus()
         m = m % N
-        if self.values.is_in_cache() or m != N - 1:
-            return self.values()[m]
+        if self._values.is_in_cache() or m != N - 1:
+            return self._values()[m]
         return self.__eval_at_minus_one()
 
     def change_ring(self, R):
@@ -2015,7 +2015,6 @@ class DirichletCharacter(MultiplicativeGroupElement):
         H = DirichletGroup(M, self.base_ring())
         return H(self)
 
-    @cached_method
     def values(self) -> list:
         """
         Return a list of the values of this character on each integer
@@ -2063,6 +2062,21 @@ class DirichletCharacter(MultiplicativeGroupElement):
             [1]
             sage: chi(1)
             1
+
+        Regression test::
+
+            sage: chi = DirichletGroup(5, QQ)([-1])
+            sage: v = chi.values()
+            sage: v[1] = 0
+            sage: chi(1)
+            1
+        """
+        return self._values()[:]
+
+    @cached_method
+    def _values(self):
+        """
+        Compute the internal table used for character evaluation.
         """
         G = self.parent()
         R = G.base_ring()
