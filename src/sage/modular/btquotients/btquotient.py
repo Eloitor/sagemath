@@ -2460,10 +2460,19 @@ class BruhatTitsQuotient(SageObject, UniqueRepresentation):
             [                                  O(7^5)                                   O(7^5)                           3 + 7 + O(7^5)   1 + 6*7 + 3*7^2 + 2*7^3 + 7^4 + O(7^5)]
             [                                  O(7^5)         2 + 5*7 + 6*7^3 + 5*7^4 + O(7^5) 3 + 5*7 + 6*7^2 + 6*7^3 + 6*7^4 + O(7^5)         3 + 3*7 + 3*7^2 + 5*7^4 + O(7^5)]
             [                              1 + O(7^5)         3 + 4*7 + 6*7^2 + 3*7^3 + O(7^5)                           3 + 7 + O(7^5)   1 + 6*7 + 3*7^2 + 2*7^3 + 7^4 + O(7^5)]
+
+        Editing a returned matrix must preserve the image of 1::
+
+            sage: X = BruhatTitsQuotient(5, 7)
+            sage: u, _ = X.B_one()
+            sage: A = X.get_embedding_matrix(8)
+            sage: A[0, 0] += 1
+            sage: X.embed_quaternion(u, prec=8) == 1
+            True
         """
         if exact is True:
             try:
-                return self._Iota_exact
+                return copy(self._Iota_exact)
             except AttributeError:
                 raise RuntimeError('Exact splitting not available.')
         else:
@@ -2475,7 +2484,7 @@ class BruhatTitsQuotient(SageObject, UniqueRepresentation):
 
             if prec == self._prec:
                 try:
-                    return self._Iota
+                    return copy(self._Iota)
                 except AttributeError:
                     pass
 
@@ -2490,7 +2499,7 @@ class BruhatTitsQuotient(SageObject, UniqueRepresentation):
 
             self._prec = prec
             self._Iotainv = self._Mat_44(self._Iotainv_lift.apply_map(lambda x: x % self._pN))
-            return self._Iota
+            return copy(self._Iota)
 
     def embed_quaternion(self, g, exact=False, prec=None):
         r"""
