@@ -597,6 +597,15 @@ class TateCurve(SageObject):
             sage: # needs eclib
             sage: h(3*P)-3^2*h(P)
             O(5^9)
+
+        TESTS::
+
+            sage: E = EllipticCurve('11a1')
+            sage: h = E.tate_curve(11).padic_height(6)
+            sage: h(E(5, 5))
+            0
+            sage: E(5, 5).order(), h(E(0))
+            (5, 0)
         """
         if not self.is_split():
             raise NotImplementedError("the p-adic height is not implemented "
@@ -611,6 +620,8 @@ class TateCurve(SageObject):
         def _height(P, check=True):
             if check:
                 assert P.curve() == self._E, "the point P must lie on the curve from which the height function was created"
+            if P.is_finite_order():
+                return Qp(p, prec).zero()
             Q = n * P
             cQ = denominator(Q[0])
             q = self.parameter(prec=prec)
