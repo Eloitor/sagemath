@@ -139,6 +139,14 @@ cdef class PowerSeries_pari(PowerSeries):
             sage: TestSuite(q).run()
             sage: f = q - q^3 + O(q^10)
             sage: TestSuite(f).run()
+
+        The Laurent expansion of 1/(x+x²) starts with x⁻¹::
+
+            sage: A.<x> = PowerSeriesRing(QQ, implementation='pari')
+            sage: A(pari('1/(x+x^2)'), prec=4).valuation()
+            Traceback (most recent call last):
+            ...
+            ValueError: series has negative valuation
         """
         cdef Parent f_parent
         cdef pari_gen g
@@ -182,6 +190,8 @@ cdef class PowerSeries_pari(PowerSeries):
                 if prec is infinity:
                     prec = parent.default_prec()
                 g = P.fraction_field()(g).__pari__()
+                if g.valuation(v) < 0:
+                    raise ValueError('series has negative valuation')
                 g = g.Ser(v, prec - g.valuation(v))
             elif t == t_VEC:
                 g = P(g.Polrev(v)).__pari__()
