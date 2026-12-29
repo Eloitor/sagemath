@@ -990,6 +990,19 @@ cdef class pAdicGenericElement(LocalGenericElement):
             sage: P = elt.minimal_polynomial()  # not tested, known bug (see :issue:`32111`)
             sage: P(elt) == 0  # not tested
             True
+
+        The constant term retains the precision of scalar lifts::
+
+            sage: L.<t> = Qp(3, 8).extension(polygen(ZZ)^2 - 3)
+            sage: L(0, 3).minimal_polynomial()[0]
+            O(3^2)
+            sage: L(0, -3).minimal_polynomial()[0]
+            O(3^-1)
+            sage: L.zero().minimal_polynomial()[0]
+            0
+            sage: K.<u> = Qq(9, 8)
+            sage: K(0, 3).minimal_polynomial()[0]
+            O(3^3)
         """
         parent = self.parent()
         R = parent.base_ring()
@@ -999,6 +1012,11 @@ cdef class pAdicGenericElement(LocalGenericElement):
         if base is parent:
             return polring([-self,1])
         elif base is R:
+            if self._is_inexact_zero():
+                # The coordinate polynomial of a zero ball may be empty.
+                # Intersect the ball with the base before forming x - c.
+                prec = -((-self.precision_absolute()) // parent.relative_e())
+                return polring([base(0, prec), 1])
             from sage.modules.free_module import VectorSpace
             L = parent.fraction_field()
             K = base.fraction_field()
