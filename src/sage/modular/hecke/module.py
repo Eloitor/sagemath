@@ -121,6 +121,17 @@ class HeckeModule_generic(Module):
             [                -4112503986561480              53074162446443642880                                 0]
             [                    2592937954080                 -1312130996155080                                 0]
             [                                0                                 0 834385168339943471891603972970040]
+
+        TESTS::
+
+            sage: M = ModularSymbols(17, 2, sign=1, use_cache=False)
+            sage: A = M.hecke_matrix(4)
+            sage: A.is_immutable(), M.hecke_matrix(2).is_immutable()
+            (True, True)
+            sage: M = ModularSymbols(17, 2, sign=1, use_cache=False)
+            sage: A = M.hecke_matrix(6)
+            sage: M.hecke_matrix(3).is_immutable()
+            True
         """
         # convert input arguments to int's.
         p, r = (int(p), int(r))
@@ -128,19 +139,13 @@ class HeckeModule_generic(Module):
             raise ArithmeticError("p must be a prime")
         # T_{p^r} := T_p * T_{p^{r-1}} - eps(p)p^{k-1} T_{p^{r-2}}.
         pow = p**(r - 1)
-        if pow not in self._hecke_matrices:
-            # The following will force computation of T_{p^s}
-            # for all s<=r-1, except possibly s=0.
-            self._hecke_matrices[pow] = self._compute_hecke_matrix(pow)
-        if 1 not in self._hecke_matrices:
-            self._hecke_matrices[1] = self._compute_hecke_matrix(1)
-        Tp = self._hecke_matrices[p]
-        Tpr1 = self._hecke_matrices[pow]
+        Tp = self.hecke_matrix(p)
+        Tpr1 = self.hecke_matrix(pow)
         eps = self.character()
         if eps is None:
             raise NotImplementedError("either character or _compute_hecke_matrix_prime_power must be overloaded in a derived class")
         k = self.weight()
-        Tpr2 = self._hecke_matrices[pow // p]
+        Tpr2 = self.hecke_matrix(pow // p)
         return Tp * Tpr1 - eps(p) * (p**(k - 1)) * Tpr2
 
     def _compute_hecke_matrix_general_product(self, F, **kwds):
@@ -159,12 +164,11 @@ class HeckeModule_generic(Module):
         prod = None
         for p, r in F:
             pow = int(p**r)
-            if pow not in self._hecke_matrices:
-                self._hecke_matrices[pow] = self._compute_hecke_matrix(pow)
+            T = self.hecke_matrix(pow)
             if prod is None:
-                prod = self._hecke_matrices[pow]
+                prod = T
             else:
-                prod *= self._hecke_matrices[pow]
+                prod *= T
         return prod
 
     def _compute_dual_hecke_matrix(self, n):
