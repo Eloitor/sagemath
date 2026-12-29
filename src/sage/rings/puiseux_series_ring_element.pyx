@@ -895,9 +895,24 @@ cdef class PuiseuxSeries(AlgebraElement):
             y*x^(-1/3) + (2*y^-2)*x^(1/2)
             sage: p.shift(3)
             y*x^(8/3) + (2*y^-2)*x^(7/2)
+
+        A shift by one half must raise the valuation from one to three halves::
+
+            sage: P.<x> = PuiseuxSeriesRing(QQ)
+            sage: x.shift(1/2)
+            x^(3/2)
+
+        Multiplying by x^(−1/2) lowers the first exponent and the absolute precision by one half::
+
+            sage: P.<x> = PuiseuxSeriesRing(QQ)
+            sage: g = (1 + x).add_bigoh(3).shift(-1/2)
+            sage: g.valuation(), g.prec()
+            (-1/2, 5/2)
         """
-        cdef LaurentSeries l = self._l.shift(r * self._e)
-        return PuiseuxSeries(self._parent, l, self._e)
+        shift = QQ(r) * self._e
+        d = shift.denominator()
+        cdef LaurentSeries l = self._l if d == 1 else self._l.V(d)
+        return PuiseuxSeries(self._parent, l.shift(shift.numerator()), self._e * d)
 
     def truncate(self, r):
         r"""
