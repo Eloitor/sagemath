@@ -2552,9 +2552,16 @@ class BruhatTitsQuotient(SageObject, UniqueRepresentation):
             sage: f(b)
             [2 + 3*5 + 2*5^2 + 4*5^3 + O(5^4)       3 + 2*5^2 + 4*5^3 + O(5^4)]
             [        5 + 5^2 + 3*5^3 + O(5^4)           4 + 5 + 2*5^2 + O(5^4)]
+
+        Later precision requests do not change the codomain of ``f``::
+
+            sage: _ = X.get_embedding(prec=2)
+            sage: f(b).base_ring().precision_cap()
+            4
         """
         A = self.get_embedding_matrix(prec=prec)
-        return lambda g: Matrix(self._R, 2, 2, (A * g).list())
+        R = self._R
+        return lambda g: Matrix(R, 2, 2, (A * g).list())
 
     def get_edge_stabilizers(self):
         r"""
