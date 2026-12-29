@@ -2376,6 +2376,15 @@ class pAdicAutomorphicForms(Module, UniqueRepresentation):
             sage: A = X.padic_automorphic_forms(2,prec=10)
             sage: A(h)
             p-adic automorphic form of cohomological weight 0
+
+        TESTS::
+
+            sage: X = BruhatTitsQuotient(3, 5)
+            sage: A = X.padic_automorphic_forms(2, prec=10)
+            sage: A(1) is None
+            Traceback (most recent call last):
+            ...
+            TypeError: cannot construct a p-adic automorphic form from 1
         """
         # Code how to coerce x into the space
         # Admissible values of x?
@@ -2402,6 +2411,7 @@ class pAdicAutomorphicForms(Module, UniqueRepresentation):
             return self.element_class(self, vals)
         if data == 0:
             return self.zero()
+        raise TypeError(f"cannot construct a p-adic automorphic form from {data!r}")
 
     def _an_element_(self):
         r"""
