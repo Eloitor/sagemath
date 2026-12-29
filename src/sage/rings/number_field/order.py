@@ -2383,16 +2383,26 @@ class Order_relative(Order):
             -2*a + b
             sage: z.absolute_minpoly()
             x^4 + 14*x^2 + 1
+
+        Reordering the returned basis should not change the generators::
+
+            sage: K = QuadraticField(2, 'a')
+            sage: O = K.extension(polygen(ZZ)^2 - 3, 'b').maximal_order()
+            sage: g = O.gen(0)
+            sage: B = O.basis()
+            sage: B.reverse()
+            sage: same = O.gen(0) == g
+            sage: B.reverse()
+            sage: same
+            True
         """
         try:
-            return self.__basis
+            return self.__basis[:]
         except AttributeError:
-            pass
-        O = self._absolute_order
-        K = O.number_field()
-        from_K, _ = K.structure()
-        self.__basis = [OrderElement_relative(self, from_K(a)) for a in O.basis()]
-        return self.__basis
+            O = self._absolute_order
+            from_K, _ = O.number_field().structure()
+            self.__basis = [OrderElement_relative(self, from_K(a)) for a in O.basis()]
+            return self.__basis[:]
 
     def __add__(left, right):
         """
