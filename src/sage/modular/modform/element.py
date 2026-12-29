@@ -406,7 +406,16 @@ class ModularForm_abstract(ModuleElement):
             True
             sage: f == loads(dumps(f))
             True
+
+        Delegate mixed comparisons to the newform in both orders::
+
+            sage: f = Newforms(11, 2)[0]
+            sage: g = CuspForms(11, 2).gen(0)
+            sage: f == g, g == f, f != g, g != f
+            (True, True, False, False)
         """
+        if isinstance(other, Newform):
+            return NotImplemented
         if not isinstance(other, ModularFormElement) or \
            self.ambient_module() != other.ambient_module():
             return False
