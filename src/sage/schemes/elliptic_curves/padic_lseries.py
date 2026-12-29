@@ -414,6 +414,13 @@ class pAdicLseries(SageObject):
             sage: b = E.padic_lseries(5).measure(1,2, quadratic_twist=-3,prec=15)
             sage: a == b * E.padic_lseries(5)._quotient_of_periods_to_twist(-3)
             True
+
+        TESTS::
+
+            sage: # needs eclib
+            sage: L = EllipticCurve('11a1').padic_lseries(5)
+            sage: L.measure(1, 1, 6, quadratic_twist=int(-3))
+            2 + 3*5 + 4*5^5 + O(5^6)
         """
         s = ZZ(sign)
         if s not in [1, -1]:
@@ -448,7 +455,7 @@ class pAdicLseries(SageObject):
             if self._E.conductor() % p == 0:
                 return z * f(a/(p*w))
             return z * ( f(a/(p*w)) - f(a/w) / alpha)
-        D = quadratic_twist
+        D = ZZ(quadratic_twist)
         if self.is_ordinary():
             chip = kronecker_symbol(D,p)
         else:
