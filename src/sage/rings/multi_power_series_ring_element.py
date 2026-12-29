@@ -934,7 +934,7 @@ class MPowerSeries(PowerSeries):
                + b^3 + b^2*c + b*c^2 + c^3 + O(a, b, c)^14,
              0)
             sage: (a^2 + b^2 + c^2).quo_rem(a/(1+a+b+c))
-            (a + a^2 + a*b + a*c + O(a, b, c)^13, b^2 + c^2)
+            (a + a^2 + a*b + a*c + O(a, b, c)^13, b^2 + c^2 + O(a, b, c)^14)
             sage: (1 + a + a^15).quo_rem(a^2)
             (0 + O(a, b, c)^10, 1 + a + O(a, b, c)^12)
             sage: (1 + a + a^15).quo_rem(a^2, precision=15)
@@ -971,6 +971,15 @@ class MPowerSeries(PowerSeries):
             sage: R.<a,b,c> = PowerSeriesRing(QQ)
             sage: R(3).quo_rem(2)
             (3/2 + O(a, b, c)^12, 0 + O(a, b, c)^12)
+
+        An unknown term of the divisor need not be divisible by its
+        trailing monomial::
+
+            sage: R.<x,y> = PowerSeriesRing(QQ)
+            sage: x.quo_rem(x + R.O(3))
+            (1 + O(x, y)^2, 0 + O(x, y)^3)
+            sage: (x*y + R.O(8)).quo_rem(x + R.O(3))
+            (y + O(x, y)^3, 0 + O(x, y)^4)
         """
         parent = self.parent()
         if other.parent() is not parent:
@@ -1014,6 +1023,10 @@ class MPowerSeries(PowerSeries):
                 self -= d * other
                 quo += d
                 quo = quo.add_bigoh(self.prec()-other_tt.degree())
+                # A unit divides every monomial. Otherwise the unknown
+                # tail of the residual dividend can contribute to rem.
+                if other_tt.degree() and self.prec() < rem.prec():
+                    rem = rem.add_bigoh(self.prec())
         return quo, rem
 
     def _div_(self, denom_r):
