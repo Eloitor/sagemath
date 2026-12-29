@@ -10420,11 +10420,17 @@ class NumberField_absolute(NumberField_generic):
         - Aly Deines (2010-08-19): part of the doctests
 
         - Marco Streng (2010-12-06)
+
+        Python integers are also valid field inputs::
+
+            sage: K = QuadraticField(2, 'a')
+            sage: K.hilbert_symbol(int(-1), int(-1), K.real_places()[0])
+            -1
         """
-        if a.is_zero() or b.is_zero():
-            return 0
         a = self(a)
         b = self(b)
+        if a.is_zero() or b.is_zero():
+            return 0
         if P is None:
             return pari(self).nfhilbert(a, b)
 
