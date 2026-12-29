@@ -1797,6 +1797,14 @@ cdef class Matrix(Matrix1):
             174
             sage: m._permanental_minor_ryser(3)
             136
+
+        There are no square submatrices wider than the matrix::
+
+            sage: A = matrix(GF(5), [[1], [2]])
+            sage: A.permanental_minor(2)
+            0
+            sage: A.permanental_minor(2).parent() is GF(5)
+            True
         """
         m = self._nrows
         n = self._ncols
@@ -1804,7 +1812,7 @@ cdef class Matrix(Matrix1):
         R = self._base_ring
         if k == 0:
             return R.one()
-        if k > m:
+        if k > m or k > n:
             return R.zero()
 
         pm = 0
