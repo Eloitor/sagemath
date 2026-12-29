@@ -19330,7 +19330,7 @@ cdef class Matrix(Matrix1):
             sage: E.krylov_matrix(M)
             Traceback (most recent call last):
             ...
-            TypeError: no common canonical parent for objects with parents: 'Full MatrixSpace of 3 by 3 dense matrices over Finite Field of size 97' and 'Full MatrixSpace of 3 by 3 dense matrices over Finite Field of size 11'
+            TypeError: no common canonical parent for objects with parents: 'Finite Field of size 97' and 'Finite Field of size 11'
 
         If shifts is a list, it must have the correct number of elements::
 
@@ -19364,6 +19364,20 @@ cdef class Matrix(Matrix1):
             Traceback (most recent call last):
             ...
             ValueError: degrees must not contain a negative bound
+
+        A rectangular seed and a square operator may need a common
+        coefficient field, even though their matrix spaces differ::
+
+            sage: E = matrix(GF(5), [[1, 0]])
+            sage: M = matrix(ZZ, [[0, 1], [1, 0]])
+            sage: E.krylov_matrix(M, degrees=1)
+            [1 0]
+            [0 1]
+            sage: E.krylov_basis(M, output_rows=False).is_one()
+            True
+            sage: K = E.krylov_kernel_basis(M, output_rows=False)
+            sage: K * E.krylov_matrix(M) == 0
+            True
         """
         from sage.combinat.permutation import Permutation
         from sage.modules.free_module_element import vector, FreeModuleElement
@@ -19376,7 +19390,8 @@ cdef class Matrix(Matrix1):
         if M.nrows() != E.ncols() or M.ncols() != E.ncols():
             raise ValueError("M does not have correct dimensions")
         if M.base_ring() != E.base_ring():
-            E, M = coercion_model.canonical_coercion(E, M)
+            R = coercion_model.common_parent(E.base_ring(), M.base_ring())
+            E, M = E.change_ring(R), M.change_ring(R)
 
         if shifts is None:
             shifts = (ZZ**E.nrows()).zero()
@@ -19826,7 +19841,7 @@ cdef class Matrix(Matrix1):
             sage: E.krylov_basis(M)
             Traceback (most recent call last):
             ...
-            TypeError: no common canonical parent for objects with parents: 'Full MatrixSpace of 3 by 3 dense matrices over Finite Field of size 97' and 'Full MatrixSpace of 3 by 3 dense matrices over Finite Field of size 11'
+            TypeError: no common canonical parent for objects with parents: 'Finite Field of size 97' and 'Finite Field of size 11'
 
         If shifts is a list, it must have the correct number of elements::
 
@@ -19882,7 +19897,8 @@ cdef class Matrix(Matrix1):
         if M.nrows() != E.ncols() or M.ncols() != E.ncols():
             raise ValueError("M does not have correct dimensions")
         if M.base_ring() != E.base_ring():
-            E, M = coercion_model.canonical_coercion(E, M)
+            R = coercion_model.common_parent(E.base_ring(), M.base_ring())
+            E, M = E.change_ring(R), M.change_ring(R)
 
         if shifts is None:
             shifts = (ZZ**E.nrows()).zero()
@@ -20259,7 +20275,7 @@ cdef class Matrix(Matrix1):
             sage: E.krylov_kernel_basis(M)
             Traceback (most recent call last):
             ...
-            TypeError: no common canonical parent for objects with parents: 'Full MatrixSpace of 3 by 3 dense matrices over Finite Field of size 97' and 'Full MatrixSpace of 3 by 3 dense matrices over Finite Field of size 11'
+            TypeError: no common canonical parent for objects with parents: 'Finite Field of size 97' and 'Finite Field of size 11'
 
         If shifts is a list, it must have the correct number of elements::
 
@@ -20318,7 +20334,8 @@ cdef class Matrix(Matrix1):
         if M.nrows() != E.ncols() or M.ncols() != E.ncols():
             raise ValueError("M does not have correct dimensions")
         if M.base_ring() != E.base_ring():
-            E, M = coercion_model.canonical_coercion(E, M)
+            R = coercion_model.common_parent(E.base_ring(), M.base_ring())
+            E, M = E.change_ring(R), M.change_ring(R)
 
         if not (var is None or isinstance(var, str)):
             generator = False
