@@ -3967,6 +3967,17 @@ cdef class Matrix(Matrix1):
             Z^3 - 12*Z^2 - 18*Z
             sage: matrix(ZZ['ZZ'], 3,3, range(9))._charpoly_hessenberg('Z')
             Z^3 - 12*Z^2 - 18*Z
+
+        An inexact zero below the subdiagonal can contribute to the determinant
+        even when the entire pivot column vanishes at working precision::
+
+            sage: # needs sage.rings.padics
+            sage: R = Zp(3, 5)
+            sage: A = matrix(R, [[0, 1, 0], [0, 0, 1], [R(0, 2), 0, 0]])
+            sage: A.charpoly()[0], A.det()
+            (O(3^2), O(3^2))
+            sage: A.change_ring(ZpCA(3, 5)).charpoly()[0]
+            O(3^2)
         """
         if self._nrows != self._ncols:
             raise ArithmeticError("charpoly not defined for non-square matrix.")
@@ -3974,7 +3985,20 @@ cdef class Matrix(Matrix1):
         # Replace ``self`` by its Hessenberg form
         # (note the entries might now live in the fraction field)
         cdef Matrix H
+        cdef Py_ssize_t i, j, m, n
         H = self.hessenberg_form()
+
+        # With no usable pivot the valuation-field reduction leaves the
+        # lower part of the column untouched. The Hessenberg recurrence
+        # would silently treat all these error terms as exact zeros.
+        if hasattr(H._base_ring, '_matrix_hessenbergize'):
+            from sage.rings.infinity import Infinity
+            for j in range(self._nrows - 2):
+                if not H.get_unsafe(j + 1, j):
+                    for i in range(j + 2, self._nrows):
+                        if H.get_unsafe(i, j).precision_absolute() is not Infinity:
+                            A = self.change_ring(H._base_ring)
+                            return A._charpoly_df(var).change_ring(self._base_ring)
 
         # We represent the intermediate polynomials that come up in
         # the calculations as rows of an (n+1)x(n+1) matrix, since
@@ -3986,7 +4010,6 @@ cdef class Matrix(Matrix1):
         # using the rows of a matrix.)  Also see Cohen's first GTM,
         # Algorithm 2.2.9.
 
-        cdef Py_ssize_t i, m, n
         n = self._nrows
 
         cdef Matrix c
