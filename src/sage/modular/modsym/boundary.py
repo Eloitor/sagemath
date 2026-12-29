@@ -125,9 +125,16 @@ class BoundarySpaceElement(hecke.HeckeModuleElement):
             [1/8]
             sage: type(B.0)
             <class 'sage.modular.modsym.boundary.BoundarySpaceElement'>
+
+        TESTS::
+
+            sage: B = ModularSymbols(11, base_ring=GF(2)).boundary_space()
+            sage: x = B(Cusp(0))
+            sage: x + x, (x + x).coordinate_vector()
+            (0, (0))
         """
-        self.__x = x
         self.__vec = parent.free_module()(x)
+        self.__x = self.__vec.dict()
         hecke.HeckeModuleElement.__init__(self, parent, self.__vec)
 
     def coordinate_vector(self):
