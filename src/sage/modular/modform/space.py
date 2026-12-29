@@ -1016,6 +1016,17 @@ class ModularFormsSpace(hecke.HeckeModule_generic):
             sage: M = ModularForms(13, 4)
             sage: M(M([1, 2, 3, 4, 5]), check=True)
             4 + 6*q + 47*q^2 + 143*q^3 + 358*q^4 + 630*q^5 + O(q^6)
+
+        Regression test::
+
+            sage: f = CuspForms(2, 12).gen(1)
+            sage: CuspForms(1, 12)(f)
+            Traceback (most recent call last):
+            ...
+            ValueError: q-expansion does not correspond to a form in self
+            sage: S = CuspForms(1, 12)
+            sage: S(CuspForms(2, 12)(S.gen(0))) == S.gen(0)
+            True
         """
         if isinstance(x, ModularFormElement):
 
@@ -1028,7 +1039,10 @@ class ModularFormsSpace(hecke.HeckeModule_generic):
             if x.parent().ambient() == self:
                 return self(x.element())
 
-            return self(x.q_expansion(self._q_expansion_module().degree()))
+            # A shorter target expansion need not distinguish the
+            # input from zero, e.g. when descending to lower level.
+            prec = max(self._q_expansion_module().degree(), x.parent().sturm_bound())
+            return self(x.q_expansion(prec))
 
         if isinstance(x, PowerSeries):
             if x.prec() == PlusInfinity():
