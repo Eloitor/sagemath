@@ -319,6 +319,15 @@ class LocalGeneric(Parent):
             sage: W.change(print_mode='digits').print_mode()
             'digits'
 
+        You can add an unramified extension to the base ring::
+
+            sage: K = Qp(3, 6).change(q=9, names='a')
+            sage: K.residue_field().order(), K.precision_cap()
+            (9, 6)
+            sage: R = Zp(3).change(q=9, names='b', modulus=polygen(ZZ)^2 + 1)
+            sage: R.gen()^2 == -1
+            True
+
         You can change extensions::
 
             sage: K.<a> = QqFP(125, prec=4)
@@ -500,8 +509,10 @@ class LocalGeneric(Parent):
                 # Create an unramified extension
                 base = functor(ring)
                 from .factory import ExtensionFactory
-                modulus = modulus.change_ring(base)
-                return ExtensionFactory(base=base, premodulus=modulus, names=names, res_name=res_name, unram=True, implementation=implementation)
+                if modulus.degree() != n:
+                    raise ValueError("modulus must have degree matching q")
+                return ExtensionFactory(base=base, modulus=modulus, names=names,
+                                        res_name=res_name, unram=True, implementation=implementation)
         else:
             functor.kwds = copy(functor.kwds)
             functor.kwds['print_mode'] = copy(functor.kwds['print_mode'])
