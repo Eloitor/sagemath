@@ -741,7 +741,32 @@ class PSModularSymbolElement(ModuleElement):
             Traceback (most recent call last):
             ...
             TypeError: P must be an ideal
+
+        TESTS::
+
+            sage: from sage.modular.pollack_stevens.space import ps_modsym_from_simple_modsym_space
+            sage: f = Newforms(32, 8, names='a')[1]
+            sage: phi = ps_modsym_from_simple_modsym_space(f.modular_symbols(1))
+            sage: (P, _), (Q, _) = phi.base_ring().ideal(3).factor()
+            sage: phi.is_ordinary(3, P=P) != phi.is_ordinary(3, P=Q)
+            True
+            sage: phi.is_ordinary(P=P) == phi.is_ordinary(P)
+            True
+            sage: phi.is_ordinary(5, P=P)
+            Traceback (most recent call last):
+            ...
+            ValueError: P must lie above p
         """
+        from sage.categories.number_fields import NumberFields
+
+        K = self.base_ring()
+        if P is not None and K is not QQ and K in NumberFields():
+            if P.ring() != K or not P.is_prime():
+                raise ValueError("P must be a prime ideal of the base field")
+            if p is not None and p != P.smallest_integer():
+                raise ValueError("P must lie above p")
+            p = P
+
         # q is the prime below p, if base is a number field; q = p otherwise
         if p is None:
             if self.parent().prime() == 0:
