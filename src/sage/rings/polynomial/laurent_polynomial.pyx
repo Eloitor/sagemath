@@ -8,6 +8,8 @@ Elements of Laurent polynomial rings
 # (at your option) any later version.
 #                  https://www.gnu.org/licenses/
 # ****************************************************************************
+cimport cython
+
 from sage.categories.map cimport Map
 from sage.structure.element import coerce_binop, parent
 from sage.structure.factorization import Factorization
@@ -65,6 +67,16 @@ cdef class LaurentPolynomial(CommutativeAlgebraElement):
             Traceback (most recent call last):
             ...
             NotImplementedError
+
+        The product has exponent 2h::
+
+            sage: L.<x> = LaurentPolynomialRing(QQ)
+            sage: from struct import calcsize
+            sage: h = 2^(8*calcsize("l") - 2)
+            sage: (x^h * x^h).valuation() < 0
+            Traceback (most recent call last):
+            ...
+            OverflowError: value too large
         """
         raise NotImplementedError
 
@@ -524,6 +536,7 @@ cdef class LaurentPolynomial_univariate(LaurentPolynomial):
             u = u.map_coefficients(base_map)
         return codomain(u(x) * x**self.__n)
 
+    @cython.overflowcheck(True)
     cpdef _normalize(self):
         r"""
         A Laurent series is a pair `(u(t), n)`, where either `u = 0`
@@ -1132,6 +1145,7 @@ cdef class LaurentPolynomial_univariate(LaurentPolynomial):
         # No need to normalize
         return ret
 
+    @cython.overflowcheck(True)
     cpdef _mul_(self, right_r):
         """
         EXAMPLES::
@@ -1203,6 +1217,7 @@ cdef class LaurentPolynomial_univariate(LaurentPolynomial):
         """
         return self.__u.is_monomial()
 
+    @cython.overflowcheck(True)
     def __pow__(_self, r, mod):
         """
         EXAMPLES::
@@ -1230,6 +1245,16 @@ cdef class LaurentPolynomial_univariate(LaurentPolynomial):
             Traceback (most recent call last):
             ...
             NotImplementedError: pow() with a modulus is not implemented for this ring
+
+        Doubling the exponent exceeds the largest signed long::
+
+            sage: L.<x> = LaurentPolynomialRing(QQ)
+            sage: from struct import calcsize
+            sage: h = 2^(8*calcsize("l") - 2)
+            sage: ((x^h)^2).valuation() < 0
+            Traceback (most recent call last):
+            ...
+            OverflowError: value too large
         """
         cdef LaurentPolynomial_univariate self = _self
         cdef long right = r
@@ -1248,6 +1273,7 @@ cdef class LaurentPolynomial_univariate(LaurentPolynomial):
             c = self._parent._R(self.__u.leading_coefficient() ** right)
             return self._parent.element_class(self._parent, c, self.__n*right)
 
+    @cython.overflowcheck(True)
     cpdef _floordiv_(self, rhs):
         """
         Perform division with remainder and return the quotient.
@@ -1376,22 +1402,32 @@ cdef class LaurentPolynomial_univariate(LaurentPolynomial):
             t^2/(t^4 + 2*t^2 + 1)
             sage: i.parent()
             Fraction Field of Univariate Polynomial Ring in t over Rational Field
+
+        Negating the most negative signed long leaves its value unchanged in machine arithmetic::
+
+            sage: L.<x> = LaurentPolynomialRing(QQ)
+            sage: from struct import calcsize
+            sage: h = 2^(8*calcsize("l") - 2)
+            sage: (~(x^(-2*h))).valuation() == -2*h
+            Traceback (most recent call last):
+            ...
+            OverflowError: Python int too large to convert to C long
         """
         cdef LaurentPolynomial_univariate ret
         if self.__u.is_constant():  # this has a single term c*x^n
             ret = <LaurentPolynomial_univariate > self._new_c()
             if self.__u.is_unit():
                 ret.__u = self.__u.inverse_of_unit()
-                ret.__n = -self.__n
+                ret.__n = -(<object>self.__n)
                 ret._normalize()
                 return ret
             # Enlarge the ring so we can divide by the coefficient
             R = self._parent.base_ring().fraction_field()
             P = self._parent.change_ring(R)
-            return P.element_class(P, ~R(self.__u), -self.__n)
+            return P.element_class(P, ~R(self.__u), -(<object>self.__n))
         P = self._parent._R
         if self.__n < 0:
-            return P.gen()**-self.__n / self.__u
+            return P.gen()**(-(<object>self.__n)) / self.__u
         return P.one() / (P.gen()**self.__n * self.__u)
 
     def inverse_of_unit(self):
@@ -1528,7 +1564,7 @@ cdef class LaurentPolynomial_univariate(LaurentPolynomial):
         if self.__n > 0:
             numer *= P.gen()**self.__n
         elif self.__n < 0:
-            denom *= P.gen()**-self.__n
+            denom *= P.gen()**(-(<object>self.__n))
         return (numer, denom)
 
     def gcd(self, right):
@@ -1576,6 +1612,7 @@ cdef class LaurentPolynomial_univariate(LaurentPolynomial):
         return self.__u.euclidean_degree()
 
     @coerce_binop
+    @cython.overflowcheck(True)
     def quo_rem(self, other):
         r"""
         Divide ``self`` by ``other`` and return a quotient ``q``
@@ -1611,6 +1648,16 @@ cdef class LaurentPolynomial_univariate(LaurentPolynomial):
             (2 + 2*t, -t^-3 + t^-2)
             sage: num == q * den + r
             True
+
+        Dividing xʰ by x⁻ʰ should give x²ʰ::
+
+            sage: L.<x> = LaurentPolynomialRing(QQ)
+            sage: from struct import calcsize
+            sage: h = 2^(8*calcsize("l") - 2)
+            sage: (x^h).quo_rem(x^(-h))[0].valuation() < 0
+            Traceback (most recent call last):
+            ...
+            OverflowError: value too large
         """
         cdef LaurentPolynomial_univariate right = <LaurentPolynomial_univariate > other
         q, r = self.__u.quo_rem(right.__u)
