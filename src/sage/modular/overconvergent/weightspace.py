@@ -402,6 +402,8 @@ class WeightCharacter(Element):
             sage: pAdicWeightSpace(11)(0).is_trivial()
             True
         """
+        if isinstance(self, AlgebraicWeight):
+            return self.k() == 0 and self.chi().is_trivial()
         return self.values_on_gens() == (1, 0)
 
     def _richcmp_(self, other, op) -> bool:
@@ -417,7 +419,16 @@ class WeightCharacter(Element):
             False
             sage: W(2, DirichletGroup(11, QQ).0) == W(144 + O(11^20), 7, False)
             True
+
+        TESTS::
+
+            sage: W = pAdicWeightSpace(3)
+            sage: a, b = W(0), W(2*3^20)
+            sage: a == b, b.is_trivial()
+            (False, False)
         """
+        if isinstance(self, AlgebraicWeight) and isinstance(other, AlgebraicWeight):
+            return richcmp((self.k(), self.chi()), (other.k(), other.chi()), op)
         return richcmp(self.values_on_gens(), other.values_on_gens(), op)
 
     def Lvalue(self):
