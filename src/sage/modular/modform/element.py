@@ -373,11 +373,18 @@ class ModularForm_abstract(ModuleElement):
             2
             sage: ModularForms(25,6).6.valuation()
             7
+            sage: CuspForms(11, 2).zero().valuation()
+            +Infinity
         """
         v = self.qexp().valuation()
         if v != self.qexp().prec():
             return v
-        return self.qexp(self.parent().sturm_bound()).valuation()
+        # Vanishing to the Sturm bound proves that the form is zero.
+        f = self.qexp(self.parent().sturm_bound())
+        if not f:
+            from sage.rings.infinity import infinity
+            return infinity
+        return f.valuation()
 
     def qexp(self, prec=None):
         """
