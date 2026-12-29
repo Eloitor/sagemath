@@ -4900,7 +4900,8 @@ class QuaternionFractionalIdeal_rational(QuaternionFractionalIdeal):
         - ``alpha`` -- (default: ``None``) element of quaternion algebra,
           which can be used to parameterize the order of the
           ideals `J`.  More precisely the `J`'s are the right annihilators
-          of `(1,0) \alpha^i` for `i=0,1,2,...,p`
+          of `(1,0) \alpha^i` for `i=1,2,\ldots,p+1`. The action of
+          `\alpha` on the projective line must be transitive.
 
         OUTPUT: list of right ideals
 
@@ -4958,6 +4959,17 @@ class QuaternionFractionalIdeal_rational(QuaternionFractionalIdeal):
             ...
             NotImplementedError: general algorithm not implemented
              (the given basis vectors must be linearly independent)
+
+        The powers of the parameter must visit all projective lines::
+
+            sage: B = QuaternionAlgebra(-1, -1)
+            sage: I = B.maximal_order().unit_ideal()
+            sage: len(set(I.cyclic_right_subideals(3, B.one())))
+            Traceback (most recent call last):
+            ...
+            ValueError: alpha must act transitively on the projective line
+            sage: len(set(I.cyclic_right_subideals(3, 1+B.gen(0))))
+            4
         """
         R = self.right_order()
         Q = self.quaternion_algebra()
@@ -5005,6 +5017,8 @@ class QuaternionFractionalIdeal_rational(QuaternionFractionalIdeal):
             for _ in range(p + 1):
                 lines.append(P1.normalize(x[0, 0], x[0, 1]))
                 x *= alpha
+            if (0, 0) in lines or len(set(lines)) != p + 1:
+                raise ValueError("alpha must act transitively on the projective line")
 
         for u, v in lines:
             # The following does:
