@@ -485,6 +485,12 @@ class ModularForm_abstract(ModuleElement):
             [4*zeta10 + 1,
              -9*zeta10^3 + 1]
 
+        A single pass through the indices must suffice::
+
+            sage: g = CuspForms(11, 2).gen(0)
+            sage: g.coefficients(iter([2, 1, 2]))
+            [-2, 1, -2]
+
         Running this twice once revealed a bug, so we test it::
 
             sage: f.coefficients([0,1,2,3])
@@ -498,7 +504,9 @@ class ModularForm_abstract(ModuleElement):
         except AttributeError:
             self.__coefficients = {}
         if isinstance(X, (int, Integer)):
-            X = list(range(1, ZZ(X) + 1))
+            X = range(1, ZZ(X) + 1)
+        else:
+            X = list(X)
         Y = [n for n in X if n not in self.__coefficients]
         v = self._compute(Y)
         for i in range(len(v)):
@@ -3584,12 +3592,19 @@ class GradedModularFormElement(ModuleElement):
 
         ::
 
+            sage: F.coefficients(iter([1, 0, 1]))
+            [-264, 2, -264]
+            sage: F.coefficients([])
+            []
             sage: F = ModularFormsRing(13).0
             sage: (F^3).coefficients(range(10, 20))
             [22812, 36552, 57680, 85686, 126744, 177408, 249246, 332172, 448926, 575736]
         """
         if isinstance(X, (int, Integer)):
             return list(self.q_expansion(X + 1))[1:X + 1]
+        X = list(X)
+        if not X:
+            return []
         prec = max(X)
         v = self.q_expansion(prec + 1)
         return [v[x] for x in X]
