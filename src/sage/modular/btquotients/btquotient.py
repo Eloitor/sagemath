@@ -497,6 +497,24 @@ class BruhatTitsTree(SageObject, UniqueRepresentation):
         x.rescale_col(0, self._p)
         return self.vertex(x)
 
+    def _integral_representative(self, M):
+        r"""
+        Lift entries and clear a common denominator by homothety.
+
+        EXAMPLES::
+
+            sage: from sage.modular.btquotients.btquotient import BruhatTitsTree
+            sage: T = BruhatTitsTree(3)
+            sage: T._integral_representative(identity_matrix(QQ, 2)/3)
+            [1 0]
+            [0 1]
+        """
+        if M.base_ring() is ZZ:
+            return M
+        if M.base_ring() is not QQ:
+            M = M.apply_map(lambda a: a.lift() if hasattr(a, 'lift') else a, R=QQ)
+        return M._clear_denom()[0]
+
     def edge(self, M):
         r"""
         Normalize a matrix to the correct normalized edge
@@ -504,7 +522,7 @@ class BruhatTitsTree(SageObject, UniqueRepresentation):
 
         INPUT:
 
-        - ``M`` -- 2x2 integer matrix
+        - ``M`` -- invertible 2x2 matrix over `\QQ` or `\QQ_p`
 
         OUTPUT: ``newM`` -- 2x2 integer matrix
 
@@ -515,33 +533,14 @@ class BruhatTitsTree(SageObject, UniqueRepresentation):
             sage: T.edge( Matrix(ZZ,2,2,[0,-1,3,0]) )
             [0 1]
             [3 0]
+            sage: M = matrix(ZZ, 2, [1, 2, 0, 3])
+            sage: T.edge(M/6) == T.edge(M)
+            True
+            sage: T.edge(M.change_ring(Qp(3))/3) == T.edge(M)                          # needs sage.rings.padics
+            True
         """
         p = self._p
-        # M_orig = M
-
-        def lift(a):
-            """
-            Naively approximate a `p`-adic integer by a positive integer.
-
-            INPUT:
-
-            - ``a`` -- `p`-adic integer
-
-            OUTPUT: integer
-
-            EXAMPLES::
-
-                sage: x = Zp(3)(-17)                                                    # needs sage.rings.padics
-                sage: lift(x)                                                           # needs sage.rings.padics
-                3486784384
-            """
-            try:
-                return ZZ(a.lift())
-            except AttributeError:
-                return ZZ(a)
-
-        if M.base_ring() is not ZZ:
-            M = M.apply_map(lift, R=ZZ)
+        M = self._integral_representative(M)
 
         v = min([M[i, j].valuation(p) for i in range(2) for j in range(2)])
 
@@ -584,7 +583,7 @@ class BruhatTitsTree(SageObject, UniqueRepresentation):
 
         INPUT:
 
-        - ``M`` -- 2x2 integer matrix
+        - ``M`` -- invertible 2x2 matrix over `\QQ` or `\QQ_p`
 
         OUTPUT: a 2x2 integer matrix
 
@@ -603,17 +602,12 @@ class BruhatTitsTree(SageObject, UniqueRepresentation):
             True
             sage: t[1,0].valuation(p) > 0
             True
+            sage: T.vertex(m/5) == T.vertex(m)
+            True
         """
         p = self._p
 
-        def lift(a):
-            try:
-                return ZZ(a.lift())
-            except AttributeError:
-                return ZZ(a)
-
-        if M.base_ring() is not ZZ:
-            M = M.apply_map(lift, R=ZZ)
+        M = self._integral_representative(M)
 
         v = min(M[i, j].valuation(p) for i in range(2) for j in range(2))
 
